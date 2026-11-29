@@ -224,7 +224,7 @@ Linux support is new. If something does not work on your distribution or desktop
 
 ## Translations
 
-The website is available in English, Türkçe, Русский, Deutsch and 简体中文, and anyone can add a language or fix a translation:
+The website is available in English, Türkçe, Русский, Deutsch, 简体中文, العربية, فارسی, Tiếng Việt and اردو, and anyone can add a language or fix a translation:
 
 - **Small fix:** open the file for your language in [`langs/`](langs/), click the pencil icon, change the text and open a pull request. No setup needed.
 - **New language:** copy [`langs/en.json`](langs/en.json) to a file named after your language code (for example `es.json`), translate the texts and open a pull request.

@@ -139,7 +139,7 @@ a {
 
 .lang-menu {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   top: 44px;
   z-index: 10;
   min-width: 160px;
@@ -512,7 +512,7 @@ section h2 {
 
 .faq summary::after {
   content: "+";
-  float: right;
+  float: inline-end;
   color: var(--muted);
   font-weight: 400;
 }
@@ -605,5 +605,6 @@ footer {
   .demo iframe {
     transform: scale(0.8);
     transform-origin: top left;
+    direction: ltr;
   }
 }

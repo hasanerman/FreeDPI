@@ -9,6 +9,10 @@ Every file in this folder is one language of the [FreeDPI website](https://hasan
 | `ru.json` | Русский |
 | `de.json` | Deutsch |
 | `zh.json` | 简体中文 |
+| `ar.json` | العربية |
+| `fa.json` | فارسی |
+| `vi.json` | Tiếng Việt |
+| `ur.json` | اردو |
 
 ## Fix a translation
 
@@ -33,6 +37,8 @@ Every file in this folder is one language of the [FreeDPI website](https://hasan
 - Keep `{version}` in `hero.metaWithVersion` exactly as it is. It is replaced with the latest version number.
 - Product names stay as they are: FreeDPI, GoodbyeDPI, WinDivert, Discord, Windows, macOS, Linux.
 - Please write naturally rather than word for word, and keep the tone short and friendly.
+- Right-to-left languages (Arabic, Persian, Urdu, Hebrew, Pashto, Kurdish) are detected from the code and the page is mirrored automatically.
+- Some translations were written without a native speaker. If yours reads unnaturally, a pull request that fixes it is very welcome.
 
 ## Preview locally
 

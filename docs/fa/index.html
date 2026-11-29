@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-page-lang="fa" data-langs="en,ar,de,fa,ru,tr,ur,vi,zh">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FreeDPI: دور زدن DPI با یک کلیک برای Windows، macOS و Linux</title>
+  <meta name="description" content="FreeDPI با یک کلیک Discord و سایت‌های دیگری را که اینترنت شما مسدود کرده باز می‌کند. جایگزینی رایگان و متن‌باز برای GoodbyeDPI با رابطی ساده برای Windows، macOS و Linux. VPN نیست و حساب کاربری نمی‌خواهد." />
+  <link rel="canonical" href="https://hasanerman.github.io/FreeDPI/fa/" />
+  <link rel="alternate" hreflang="en" href="https://hasanerman.github.io/FreeDPI/" />
+  <link rel="alternate" hreflang="ar" href="https://hasanerman.github.io/FreeDPI/ar/" />
+  <link rel="alternate" hreflang="de" href="https://hasanerman.github.io/FreeDPI/de/" />
+  <link rel="alternate" hreflang="fa" href="https://hasanerman.github.io/FreeDPI/fa/" />
+  <link rel="alternate" hreflang="ru" href="https://hasanerman.github.io/FreeDPI/ru/" />
+  <link rel="alternate" hreflang="tr" href="https://hasanerman.github.io/FreeDPI/tr/" />
+  <link rel="alternate" hreflang="ur" href="https://hasanerman.github.io/FreeDPI/ur/" />
+  <link rel="alternate" hreflang="vi" href="https://hasanerman.github.io/FreeDPI/vi/" />
+  <link rel="alternate" hreflang="zh" href="https://hasanerman.github.io/FreeDPI/zh/" />
+  <link rel="alternate" hreflang="x-default" href="https://hasanerman.github.io/FreeDPI/" />
+  <link rel="icon" type="image/png" href="../icon-32.png" />
+  <link rel="stylesheet" href="../site.css" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="fa_IR" />
+  <meta property="og:title" content="FreeDPI: سایت‌های مسدود را با یک کلیک باز کنید" />
+  <meta property="og:description" content="خودش تنظیمی را پیدا می‌کند که روی شبکهٔ شما کار کند و وقتی فیلتر تغییر کند، خودش را درست می‌کند. Windows، macOS و Linux. متن‌باز، VPN نیست." />
+  <meta property="og:url" content="https://hasanerman.github.io/FreeDPI/fa/" />
+  <meta property="og:image" content="https://hasanerman.github.io/FreeDPI/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script src="../lang.js"></script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "FreeDPI",
+  "operatingSystem": "Windows 10, Windows 11, macOS 11+, Linux",
+  "applicationCategory": "UtilitiesApplication",
+  "description": "خودش تنظیمی را پیدا می‌کند که روی شبکهٔ شما کار کند و وقتی فیلتر تغییر کند، خودش را درست می‌کند. Windows، macOS و Linux. متن‌باز، VPN نیست.",
+  "url": "https://hasanerman.github.io/FreeDPI/fa/",
+  "downloadUrl": "https://github.com/hasanerman/FreeDPI/releases/latest",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "author": {
+    "@type": "Person",
+    "name": "hasanerman",
+    "url": "https://github.com/hasanerman"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  }
+}
+  </script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "آیا FreeDPI یک VPN است؟",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "نه. ترافیک شما مستقیم به سایت اصلی می‌رود. FreeDPI فقط روش ارسال اولین بستهٔ اتصال را تغییر می‌دهد تا فیلتر ارائه‌دهنده نتواند آن را بخواند. آدرس IP شما عوض نمی‌شود و سرعت کم نمی‌شود. چون VPN نیست، این‌که از چه سایت‌هایی بازدید می‌کنید را از ارائه‌دهنده پنهان نمی‌کند."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "چه فرقی با GoodbyeDPI دارد؟",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "در Windows، FreeDPI در پشت صحنه از GoodbyeDPI استفاده می‌کند، اما لازم نیست خودتان اسکریپتی انتخاب کنید. تنظیمات را یکی‌یکی امتحان می‌کند، بررسی می‌کند که سایت‌ها باز شوند، تنظیم درست را نگه می‌دارد و اگر فیلتر عوض شود تنظیم را تغییر می‌دهد. در macOS و Linux با موتور خودش کار می‌کند."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Discord هنوز باز نمی‌شود. چه کنم؟",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "وقتی FreeDPI وضعیت «متصل» را نشان داد، Discord را کامل از نوار وظیفه ببندید و دوباره باز کنید. اگر باز هم نشد، حالت اشکال‌زدایی را از تنظیمات روشن کنید و «اجرای عیب‌یابی» را بزنید: گزارش می‌گوید مشکل از DNS است، از فیلتر ارائه‌دهنده، از آنتی‌ویروس یا از خود Discord."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "چرا آنتی‌ویروس هشدار می‌دهد؟",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "نسخهٔ Windows از درایور شبکهٔ WinDivert استفاده می‌کند و دسترسی مدیر می‌خواهد، و همین باعث هشدار بعضی آنتی‌ویروس‌های مبتنی بر یادگیری ماشین می‌شود. این هشدار اشتباه است و کل کد منبع در دسترس است. Kaspersky این درایور را کاملاً مسدود می‌کند و برای کار کردن FreeDPI در Windows باید حذف شود."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Windows پیام \"Windows protected your PC\" می‌دهد.",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "نصب‌کننده هنوز امضای دیجیتال ندارد. روی More info و سپس Run anyway بزنید. در macOS، تنظیمات سیستم، بخش حریم خصوصی و امنیت را باز کنید و Open Anyway را بزنید."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "رایگان است؟",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "بله. FreeDPI با مجوز GPL-3.0 رایگان و متن‌باز است، بدون حساب کاربری، تبلیغ یا جمع‌آوری داده."
+      }
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+  <header class="wrap nav">
+    <a class="brand" href="../fa/"><img src="../icon.png" alt="" />FreeDPI</a>
+    <nav class="nav-links">
+      <a class="hide-mobile" href="#features">ویژگی‌ها</a>
+      <a class="hide-mobile" href="#faq">پرسش‌ها</a>
+      <details class="lang">
+        <summary aria-label="زبان"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h8"/><path d="M8 3v2"/><path d="M5.5 5c.8 3 3 5.5 6 7"/><path d="M10.5 5c-.6 3-2.8 6-6.5 8"/><path d="M13 21l4-9 4 9"/><path d="M14.3 18h5.4"/></svg><span>FA</span></summary>
+        <div class="lang-menu"><a href="../" hreflang="en" lang="en" data-lang="en"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>English</span></a><a href="../ar/" hreflang="ar" lang="ar" data-lang="ar"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>العربية</span></a><a href="../de/" hreflang="de" lang="de" data-lang="de"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Deutsch</span></a><a href="../fa/" hreflang="fa" lang="fa" data-lang="fa" aria-current="true"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>فارسی</span></a><a href="../ru/" hreflang="ru" lang="ru" data-lang="ru"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Русский</span></a><a href="../tr/" hreflang="tr" lang="tr" data-lang="tr"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Türkçe</span></a><a href="../ur/" hreflang="ur" lang="ur" data-lang="ur"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>اردو</span></a><a href="../vi/" hreflang="vi" lang="vi" data-lang="vi"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Tiếng Việt</span></a><a href="../zh/" hreflang="zh" lang="zh" data-lang="zh"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>简体中文</span></a></div>
+      </details>
+      <a class="pill" href="https://github.com/hasanerman/FreeDPI" aria-label="FreeDPI on GitHub"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 3 .8.1-.6.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5A10 10 0 0 0 12 2z" fill="currentColor" stroke="none"/></svg><span class="hide-mobile">FreeDPI</span><span class="stars"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" fill="currentColor" stroke="none"/></svg><span id="stars">0</span></span></a>
+      <a class="author" href="https://github.com/hasanerman" title="hasanerman on GitHub"><img src="https://github.com/hasanerman.png?size=64" width="28" height="28" alt="hasanerman" /><span class="hide-mobile">hasanerman</span></a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>سایت‌های مسدود را<br /><span>با یک کلیک</span> باز کنید.</h1>
+        <p class="lead">FreeDPI سایت‌هایی مثل Discord را که اینترنت شما مسدود کرده باز می‌کند. خودش تنظیمی را پیدا می‌کند که روی شبکهٔ شما کار کند و وقتی روش فیلتر عوض شود، خودش را درست می‌کند. بدون VPN، بدون حساب کاربری و بدون کاهش سرعت.</p>
+        <div class="actions">
+          <a class="button primary" id="download" href="https://github.com/hasanerman/FreeDPI/releases/latest" data-windows="دانلود برای Windows" data-macos="دانلود برای macOS" data-linux="دانلود برای Linux"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span>دانلود FreeDPI</span></a>
+          <a class="button secondary" href="https://github.com/hasanerman/FreeDPI/releases/latest">همهٔ دانلودها</a>
+        </div>
+        <p class="meta" id="download-meta" data-template="آخرین نسخه {version} · Windows، macOS و Linux · رایگان و متن‌باز">Windows، macOS و Linux · رایگان و متن‌باز</p>
+      </div>
+      <div class="demo-wrap">
+        <div class="demo">
+          <iframe src="../demo/index.html?lang=en" title="نمایش زندهٔ FreeDPI" width="380" height="600" loading="eager"></iframe>
+        </div>
+        <p class="demo-hint">امتحانش کنید: این رابط واقعی برنامه است. دکمه را بزنید یا تنظیمات را باز کنید.</p>
+      </div>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>همه‌چیز خودکار انجام می‌شود</h2>
+        <p class="section-lead">بسیاری از ارائه‌دهندگان اینترنت سایت‌ها را با بازرسی عمیق بسته‌ها (DPI) مسدود می‌کنند: فیلتر نام سایت را در اولین بسته می‌خواند و اتصال را قطع می‌کند. FreeDPI این بسته را طوری می‌فرستد که فیلتر نتواند آن را بخواند، و ترافیک شما همچنان مستقیم به سرور اصلی می‌رود.</p>
+        <div class="features"><div class="feature"><span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></span><h3>یک دکمه</h3><p>تنظیمات داخلی‌اش را یکی‌یکی امتحان می‌کند، بررسی می‌کند که سایت‌های شما واقعاً باز شوند و اولین تنظیمی را که کار کند نگه می‌دارد.</p></div><div class="feature"><span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></svg></span><h3>خودش را درست می‌کند</h3><p>هر ۴۵ ثانیه اتصال را بررسی می‌کند و اگر روش فیلتر عوض شود، بعد از حالت خواب یا در شبکهٔ جدید، تنظیم را تغییر می‌دهد.</p></div><div class="feature"><span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg></span><h3>همهٔ سایت‌ها</h3><p>فقط Discord نیست. YouTube، Roblox، Wattpad و هر دامنه‌ای که اضافه کنید هم کار می‌کند، یا می‌توانید آن را فقط به فهرست خودتان محدود کنید.</p></div><div class="feature"><span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><h3>محافظت DNS</h3><p>درخواست‌های نام دامنه از DNS ارائه‌دهنده عبور نمی‌کنند، پس پاسخ‌های جعلی نمی‌توانند شما را به صفحهٔ فیلتر ببرند.</p></div><div class="feature"><span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></span><h3>عیب‌یابی</h3><p>حالت اشکال‌زدایی شبکه، DNS و هر سایت را مرحله‌به‌مرحله بررسی می‌کند و با زبان ساده می‌گوید چرا چیزی باز نمی‌شود.</p></div><div class="feature"><span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h5l1.5 2h5L16 14h5"/></svg></span><h3>در پس‌زمینه اجرا می‌شود</h3><p>آیکون در نوار وظیفه، اجرا همراه سیستم، اعلان‌ها و به‌روزرسانی خودکار امضاشده. پوستهٔ روشن و تیره.</p></div></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>سه مرحله</h2>
+        <p class="section-lead">بدون اسکریپت، بدون خط فرمان و بدون تنظیماتی که لازم باشد یاد بگیرید.</p>
+        <div class="steps"><div class="step"><h3>دانلود و نصب کنید</h3><p>نصب‌کنندهٔ Windows، برنامهٔ macOS یا بستهٔ Linux را از آخرین نسخه دانلود کنید.</p></div><div class="step"><h3>دکمه را بزنید</h3><p>FreeDPI تنظیماتش را روی شبکهٔ شما امتحان می‌کند. معمولاً چند ثانیه طول می‌کشد.</p></div><div class="step"><h3>از سایت‌ها استفاده کنید</h3><p>پنجره را ببندید؛ FreeDPI در پس‌زمینه کار می‌کند و هر وقت لازم باشد خودش دوباره وصل می‌شود.</p></div></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>برنامه‌ای کوچک و آرام</h2>
+        <p class="section-lead">یک پنجره، یک دکمه. تنظیمات تا وقتی لازمشان ندارید مزاحم نمی‌شوند.</p>
+        <div class="gallery"><figure><img src="../screenshots/off.png" width="380" height="600" loading="lazy" alt="FreeDPI: خاموش" /><figcaption>خاموش</figcaption></figure><figure><img src="../screenshots/connecting.png" width="380" height="600" loading="lazy" alt="FreeDPI: در حال یافتن تنظیم" /><figcaption>در حال یافتن تنظیم</figcaption></figure><figure><img src="../screenshots/settings.png" width="380" height="600" loading="lazy" alt="FreeDPI: تنظیمات" /><figcaption>تنظیمات</figcaption></figure><figure><img src="../screenshots/debug.png" width="380" height="600" loading="lazy" alt="FreeDPI: حالت اشکال‌زدایی" /><figcaption>حالت اشکال‌زدایی</figcaption></figure></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>سیستم‌های پشتیبانی‌شده</h2>
+        <div class="platforms"><div class="platform"><span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5l7.5-1v7H3zM12 4.3l9-1.3v8.5h-9zM3 12.5h7.5v7L3 18.5zM12 12.5h9V21l-9-1.3z" fill="currentColor" stroke="none"/></svg></span><div><h3>Windows</h3><p>Windows 10 و 11، ۶۴ بیتی. از GoodbyeDPI و درایور WinDivert استفاده می‌کند و برای همهٔ برنامه‌ها کار می‌کند.</p></div></div><div class="platform"><span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.5 2.1-3.6-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.5-4zM14 5.6c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z" fill="currentColor" stroke="none"/></svg></span><div><h3>macOS</h3><p>macOS 11 یا جدیدتر، Apple Silicon و Intel. موتور داخلی نوشته‌شده با Rust از طریق پراکسی سیستم.</p></div></div><div class="platform"><span class="badge"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-2 0-3 1.7-3 4 0 1.5-.6 2.6-1.6 4C6.2 12.7 5 14.7 5 17c0 1.2.5 2 1.4 2.4.8.3 1.6.6 2.4 1.2.6.4 1.6.4 2.2 0h2c.6.4 1.6.4 2.2 0 .8-.6 1.6-.9 2.4-1.2.9-.4 1.4-1.2 1.4-2.4 0-2.3-1.2-4.3-2.4-6-1-1.4-1.6-2.5-1.6-4 0-2.3-1-4-3-4z"/><circle cx="10.5" cy="7.5" r=".6" fill="currentColor"/><circle cx="13.5" cy="7.5" r=".6" fill="currentColor"/></svg></span><div><h3>Linux</h3><p>Debian، Ubuntu، Kali و بقیه (.deb یا AppImage). همان موتور macOS، بدون نیاز به دسترسی root.</p></div></div></div>
+        <p class="note">روی ارائه‌دهندگان ترکیه از جمله Superonline آزمایش شده است. کشورهای دیگر از طریق فهرست تنظیمات عمومی پشتیبانی می‌شوند.</p>
+      </div>
+    </section>
+
+    <section id="faq" class="faq">
+      <div class="wrap">
+        <h2>پرسش‌های رایج</h2>
+        <details><summary>آیا FreeDPI یک VPN است؟</summary><p>نه. ترافیک شما مستقیم به سایت اصلی می‌رود. FreeDPI فقط روش ارسال اولین بستهٔ اتصال را تغییر می‌دهد تا فیلتر ارائه‌دهنده نتواند آن را بخواند. آدرس IP شما عوض نمی‌شود و سرعت کم نمی‌شود. چون VPN نیست، این‌که از چه سایت‌هایی بازدید می‌کنید را از ارائه‌دهنده پنهان نمی‌کند.</p></details><details><summary>چه فرقی با GoodbyeDPI دارد؟</summary><p>در Windows، FreeDPI در پشت صحنه از GoodbyeDPI استفاده می‌کند، اما لازم نیست خودتان اسکریپتی انتخاب کنید. تنظیمات را یکی‌یکی امتحان می‌کند، بررسی می‌کند که سایت‌ها باز شوند، تنظیم درست را نگه می‌دارد و اگر فیلتر عوض شود تنظیم را تغییر می‌دهد. در macOS و Linux با موتور خودش کار می‌کند.</p></details><details><summary>Discord هنوز باز نمی‌شود. چه کنم؟</summary><p>وقتی FreeDPI وضعیت «متصل» را نشان داد، Discord را کامل از نوار وظیفه ببندید و دوباره باز کنید. اگر باز هم نشد، حالت اشکال‌زدایی را از تنظیمات روشن کنید و «اجرای عیب‌یابی» را بزنید: گزارش می‌گوید مشکل از DNS است، از فیلتر ارائه‌دهنده، از آنتی‌ویروس یا از خود Discord.</p></details><details><summary>چرا آنتی‌ویروس هشدار می‌دهد؟</summary><p>نسخهٔ Windows از درایور شبکهٔ WinDivert استفاده می‌کند و دسترسی مدیر می‌خواهد، و همین باعث هشدار بعضی آنتی‌ویروس‌های مبتنی بر یادگیری ماشین می‌شود. این هشدار اشتباه است و کل کد منبع در دسترس است. Kaspersky این درایور را کاملاً مسدود می‌کند و برای کار کردن FreeDPI در Windows باید حذف شود.</p></details><details><summary>Windows پیام &quot;Windows protected your PC&quot; می‌دهد.</summary><p>نصب‌کننده هنوز امضای دیجیتال ندارد. روی More info و سپس Run anyway بزنید. در macOS، تنظیمات سیستم، بخش حریم خصوصی و امنیت را باز کنید و Open Anyway را بزنید.</p></details><details><summary>رایگان است؟</summary><p>بله. FreeDPI با مجوز GPL-3.0 رایگان و متن‌باز است، بدون حساب کاربری، تبلیغ یا جمع‌آوری داده.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer">
+      <div>
+        <p>FreeDPI یک ابزار شبکهٔ همه‌منظوره برای آموزش، پژوهش و استفادهٔ شخصی است. رعایت قوانین محل زندگی‌تان بر عهدهٔ خودتان است.</p>
+        <p><a href="https://github.com/hasanerman/FreeDPI">کد منبع</a> · <a href="https://github.com/hasanerman/FreeDPI/blob/main/CHANGELOG.md">تغییرات</a> · <a href="https://github.com/hasanerman/FreeDPI/issues">گزارش مشکل</a> · <a href="https://github.com/hasanerman/FreeDPI/tree/main/langs">کمک به ترجمه</a> · GPL-3.0</p>
+      </div>
+      <a class="author big" href="https://github.com/hasanerman"><img src="https://github.com/hasanerman.png?size=96" width="40" height="40" alt="" /><span><small>سازنده</small>hasanerman</span></a>
+    </div>
+  </footer>
+  <script src="../site.js" defer></script>
+</body>
+</html>

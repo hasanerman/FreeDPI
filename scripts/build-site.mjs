@@ -9,6 +9,7 @@ const BASE = "https://hasanerman.github.io/FreeDPI/";
 const DEFAULT = "en";
 const APP_LANGS = ["en", "tr", "ru"];
 const FREE_LENGTH = ["faq.items"];
+const RTL = ["ar", "fa", "he", "ur", "ps", "ku"];
 
 const ICONS = {
   power: '<path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>',
@@ -141,7 +142,7 @@ function page(t, langs) {
   const supported = langs.map((l) => l.code).join(",");
 
   return `<!doctype html>
-<html lang="${code}" data-page-lang="${code}" data-langs="${supported}">
+<html lang="${code}" dir="${RTL.includes(code) ? "rtl" : "ltr"}" data-page-lang="${code}" data-langs="${supported}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />

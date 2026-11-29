@@ -1,0 +1,134 @@
+{
+  "code": "vi",
+  "name": "Tiếng Việt",
+  "locale": "vi_VN",
+  "appLang": "en",
+  "title": "FreeDPI: vượt chặn DPI chỉ với một cú nhấp cho Windows, macOS và Linux",
+  "description": "FreeDPI mở Discord và các trang bị nhà mạng chặn chỉ với một cú nhấp. Giải pháp thay thế GoodbyeDPI miễn phí, mã nguồn mở, giao diện đơn giản cho Windows, macOS và Linux. Không phải VPN, không cần tài khoản.",
+  "ogTitle": "FreeDPI: mở trang bị chặn chỉ với một cú nhấp",
+  "ogDescription": "Tự tìm thiết lập vượt DPI phù hợp với mạng của bạn và tự sửa khi nhà mạng thay đổi bộ lọc. Windows, macOS và Linux. Mã nguồn mở, không phải VPN.",
+  "nav": {
+    "features": "Tính năng",
+    "faq": "Hỏi đáp",
+    "language": "Ngôn ngữ"
+  },
+  "hero": {
+    "title": "Mở trang bị chặn<br />chỉ với <span>một cú nhấp</span>.",
+    "lead": "FreeDPI mở Discord và các trang khác bị nhà mạng chặn. Ứng dụng tự tìm thiết lập phù hợp với mạng của bạn và tự sửa khi nhà mạng thay đổi bộ lọc. Không VPN, không tài khoản, không giảm tốc độ.",
+    "download": "Tải FreeDPI",
+    "downloadFor": {
+      "windows": "Tải cho Windows",
+      "macos": "Tải cho macOS",
+      "linux": "Tải cho Linux"
+    },
+    "allDownloads": "Tất cả bản tải",
+    "meta": "Windows, macOS và Linux · Miễn phí và mã nguồn mở",
+    "metaWithVersion": "Phiên bản mới nhất {version} · Windows, macOS và Linux · Miễn phí và mã nguồn mở",
+    "demoHint": "Thử ngay: đây là giao diện thật của ứng dụng. Nhấn nút hoặc mở phần cài đặt.",
+    "demoTitle": "Bản demo trực tiếp của FreeDPI"
+  },
+  "features": {
+    "title": "Mọi thứ tự động",
+    "lead": "Nhiều nhà mạng chặn trang web bằng kỹ thuật kiểm tra gói tin sâu (DPI): bộ lọc đọc tên trang trong gói tin đầu tiên rồi cắt kết nối. FreeDPI gửi gói tin đó theo cách bộ lọc không đọc được, còn dữ liệu của bạn vẫn đi thẳng tới máy chủ thật.",
+    "items": [
+      {
+        "title": "Một nút bấm",
+        "text": "Lần lượt thử các thiết lập có sẵn, kiểm tra trang của bạn có thật sự mở được không, rồi giữ lại thiết lập đầu tiên hoạt động."
+      },
+      {
+        "title": "Tự sửa lỗi",
+        "text": "Kiểm tra kết nối mỗi 45 giây và đổi thiết lập khi nhà mạng thay đổi bộ lọc, sau khi máy ngủ hoặc khi sang mạng mới."
+      },
+      {
+        "title": "Mọi trang web",
+        "text": "Không chỉ Discord. YouTube, Roblox, Wattpad và mọi tên miền bạn thêm vào, hoặc chỉ áp dụng cho danh sách của bạn."
+      },
+      {
+        "title": "Bảo vệ DNS",
+        "text": "Truy vấn tên miền không đi qua DNS của nhà mạng, nên câu trả lời giả không thể đưa bạn tới trang chặn."
+      },
+      {
+        "title": "Chẩn đoán",
+        "text": "Chế độ gỡ lỗi kiểm tra mạng, DNS và từng trang theo từng bước, rồi giải thích đơn giản vì sao trang không mở được."
+      },
+      {
+        "title": "Chạy nền",
+        "text": "Biểu tượng khay hệ thống, khởi động cùng máy, thông báo và cập nhật tự động có chữ ký. Giao diện sáng và tối."
+      }
+    ]
+  },
+  "steps": {
+    "title": "Ba bước",
+    "lead": "Không script, không dòng lệnh, không có gì phải học.",
+    "items": [
+      {
+        "title": "Tải và cài đặt",
+        "text": "Bộ cài Windows, ứng dụng macOS hoặc gói Linux từ bản phát hành mới nhất."
+      },
+      {
+        "title": "Nhấn nút",
+        "text": "FreeDPI thử các thiết lập trên mạng của bạn. Thường chỉ mất vài giây."
+      },
+      {
+        "title": "Dùng trang web của bạn",
+        "text": "Đóng cửa sổ; FreeDPI vẫn chạy ở khay hệ thống và tự kết nối lại khi cần."
+      }
+    ]
+  },
+  "gallery": {
+    "title": "Một ứng dụng nhỏ gọn, nhẹ nhàng",
+    "lead": "Một cửa sổ, một nút bấm. Phần cài đặt không làm phiền cho tới khi bạn cần.",
+    "captions": [
+      "Tắt",
+      "Đang tìm thiết lập",
+      "Cài đặt",
+      "Chế độ gỡ lỗi"
+    ]
+  },
+  "platforms": {
+    "title": "Nền tảng hỗ trợ",
+    "items": [
+      "Windows 10 và 11, 64-bit. Dùng GoodbyeDPI và trình điều khiển WinDivert; hoạt động với mọi ứng dụng.",
+      "macOS 11 trở lên, Apple Silicon và Intel. Bộ máy tích hợp viết bằng Rust qua proxy hệ thống.",
+      "Debian, Ubuntu, Kali và các bản khác (.deb hoặc AppImage). Cùng bộ máy như macOS, không cần quyền root."
+    ],
+    "note": "Đã thử nghiệm với các nhà mạng Thổ Nhĩ Kỳ, gồm cả Superonline. Các quốc gia khác được hỗ trợ qua danh sách thiết lập chung."
+  },
+  "faq": {
+    "title": "Câu hỏi thường gặp",
+    "items": [
+      {
+        "q": "FreeDPI có phải là VPN không?",
+        "a": "Không. Dữ liệu của bạn đi thẳng tới trang thật. FreeDPI chỉ thay đổi cách gửi gói tin đầu tiên của kết nối để bộ lọc của nhà mạng không đọc được. Địa chỉ IP không đổi và tốc độ không giảm. Vì không phải VPN, nó cũng không che giấu với nhà mạng việc bạn truy cập trang nào."
+      },
+      {
+        "q": "Khác gì so với GoodbyeDPI?",
+        "a": "Trên Windows, FreeDPI dùng GoodbyeDPI ở bên dưới, nhưng bạn không phải tự chọn script. Ứng dụng lần lượt thử các thiết lập, kiểm tra trang có mở được không, giữ lại thiết lập hoạt động và tự đổi khi nhà mạng thay đổi bộ lọc. Trên macOS và Linux, nó chạy bằng bộ máy riêng."
+      },
+      {
+        "q": "Discord vẫn không mở được. Phải làm sao?",
+        "a": "Thoát hẳn Discord từ khay hệ thống rồi mở lại sau khi FreeDPI hiện Đã kết nối. Nếu vẫn không được, bật chế độ gỡ lỗi trong Cài đặt và nhấn Chạy chẩn đoán: báo cáo sẽ cho biết vấn đề nằm ở DNS, bộ lọc của nhà mạng, phần mềm diệt virus hay chính Discord."
+      },
+      {
+        "q": "Vì sao phần mềm diệt virus cảnh báo?",
+        "a": "Bản Windows dùng trình điều khiển mạng WinDivert và yêu cầu quyền quản trị, điều này khiến một số trình quét dựa trên học máy cảnh báo. Đây là cảnh báo nhầm, toàn bộ mã nguồn đều công khai. Kaspersky chặn hoàn toàn trình điều khiển này và cần được gỡ bỏ để FreeDPI chạy trên Windows."
+      },
+      {
+        "q": "Windows báo \"Windows protected your PC\".",
+        "a": "Bộ cài chưa được ký số. Nhấn More info rồi Run anyway. Trên macOS, mở Cài đặt hệ thống, mục Quyền riêng tư và bảo mật, rồi nhấn Vẫn mở."
+      },
+      {
+        "q": "Có miễn phí không?",
+        "a": "Có. FreeDPI miễn phí và mã nguồn mở theo giấy phép GPL-3.0, không tài khoản, không quảng cáo, không thu thập dữ liệu."
+      }
+    ]
+  },
+  "footer": {
+    "disclaimer": "FreeDPI là công cụ mạng đa dụng dành cho học tập, nghiên cứu và sử dụng cá nhân. Bạn tự chịu trách nhiệm tuân thủ pháp luật nơi mình sinh sống.",
+    "source": "Mã nguồn",
+    "changelog": "Nhật ký thay đổi",
+    "report": "Báo lỗi",
+    "translate": "Góp phần dịch",
+    "madeBy": "Tác giả"
+  }
+}
