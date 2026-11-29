@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-page-lang="en">
+<html lang="en" data-page-lang="en" data-langs="en,de,ru,tr,zh">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,7 +7,10 @@
   <meta name="description" content="FreeDPI opens Discord and other sites blocked by your internet provider with one click. A free, open source GoodbyeDPI alternative with a simple interface for Windows, macOS and Linux. No VPN, no account." />
   <link rel="canonical" href="https://hasanerman.github.io/FreeDPI/" />
   <link rel="alternate" hreflang="en" href="https://hasanerman.github.io/FreeDPI/" />
+  <link rel="alternate" hreflang="de" href="https://hasanerman.github.io/FreeDPI/de/" />
+  <link rel="alternate" hreflang="ru" href="https://hasanerman.github.io/FreeDPI/ru/" />
   <link rel="alternate" hreflang="tr" href="https://hasanerman.github.io/FreeDPI/tr/" />
+  <link rel="alternate" hreflang="zh" href="https://hasanerman.github.io/FreeDPI/zh/" />
   <link rel="alternate" hreflang="x-default" href="https://hasanerman.github.io/FreeDPI/" />
   <link rel="icon" type="image/png" href="icon-32.png" />
   <link rel="stylesheet" href="site.css" />
@@ -107,7 +110,7 @@
       <a class="hide-mobile" href="#faq">FAQ</a>
       <details class="lang">
         <summary aria-label="Language"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h8"/><path d="M8 3v2"/><path d="M5.5 5c.8 3 3 5.5 6 7"/><path d="M10.5 5c-.6 3-2.8 6-6.5 8"/><path d="M13 21l4-9 4 9"/><path d="M14.3 18h5.4"/></svg><span>EN</span></summary>
-        <div class="lang-menu"><a href="" hreflang="en" data-lang="en" aria-current="true"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>English</span></a><a href="tr/" hreflang="tr" data-lang="tr"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Türkçe</span></a></div>
+        <div class="lang-menu"><a href="" hreflang="en" lang="en" data-lang="en" aria-current="true"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>English</span></a><a href="de/" hreflang="de" lang="de" data-lang="de"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Deutsch</span></a><a href="ru/" hreflang="ru" lang="ru" data-lang="ru"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Русский</span></a><a href="tr/" hreflang="tr" lang="tr" data-lang="tr"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Türkçe</span></a><a href="zh/" hreflang="zh" lang="zh" data-lang="zh"><svg class="ic tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>简体中文</span></a></div>
       </details>
       <a class="pill" href="https://github.com/hasanerman/FreeDPI" aria-label="FreeDPI on GitHub"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 3 .8.1-.6.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5A10 10 0 0 0 12 2z" fill="currentColor" stroke="none"/></svg><span class="hide-mobile">FreeDPI</span><span class="stars"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" fill="currentColor" stroke="none"/></svg><span id="stars">0</span></span></a>
       <a class="author" href="https://github.com/hasanerman" title="hasanerman on GitHub"><img src="https://github.com/hasanerman.png?size=64" width="28" height="28" alt="hasanerman" /><span class="hide-mobile">hasanerman</span></a>
@@ -168,7 +171,7 @@
     <section id="faq" class="faq">
       <div class="wrap">
         <h2>Questions</h2>
-        <details><summary>Is FreeDPI a VPN?</summary><p>No. Your traffic goes directly to the real site. FreeDPI only changes how the first packet of a connection is sent so the provider's filter cannot read it. Your IP address does not change and there is no speed loss. Because it is not a VPN, it also does not hide which sites you visit from your provider.</p></details><details><summary>How is it different from GoodbyeDPI?</summary><p>On Windows FreeDPI uses GoodbyeDPI under the hood, but you never pick a script by hand. It tries settings one by one, checks that your sites open, keeps the one that works and switches if your provider changes its filter. It also runs on macOS and Linux with its own engine.</p></details><details><summary>Discord still does not open. What now?</summary><p>Quit Discord completely from the tray and open it again after FreeDPI shows Connected. If it still fails, open Settings, turn on Debug and press Run diagnostics: the report tells you whether the problem is DNS, the provider's filter, your antivirus or Discord itself.</p></details><details><summary>Why does my antivirus warn about it?</summary><p>The Windows version uses the WinDivert network driver and asks for administrator rights, which some machine-learning scanners flag. It is a false positive, and the full source code is public. Kaspersky blocks the driver completely and has to be removed for FreeDPI to work on Windows.</p></details><details><summary>Windows says "Windows protected your PC".</summary><p>The installer is not code-signed yet. Click More info and then Run anyway. On macOS, open System Settings, Privacy and Security, and click Open Anyway.</p></details><details><summary>Is it free?</summary><p>Yes. FreeDPI is free and open source under the GPL-3.0 license, with no account, ads or telemetry.</p></details>
+        <details><summary>Is FreeDPI a VPN?</summary><p>No. Your traffic goes directly to the real site. FreeDPI only changes how the first packet of a connection is sent so the provider's filter cannot read it. Your IP address does not change and there is no speed loss. Because it is not a VPN, it also does not hide which sites you visit from your provider.</p></details><details><summary>How is it different from GoodbyeDPI?</summary><p>On Windows FreeDPI uses GoodbyeDPI under the hood, but you never pick a script by hand. It tries settings one by one, checks that your sites open, keeps the one that works and switches if your provider changes its filter. It also runs on macOS and Linux with its own engine.</p></details><details><summary>Discord still does not open. What now?</summary><p>Quit Discord completely from the tray and open it again after FreeDPI shows Connected. If it still fails, open Settings, turn on Debug and press Run diagnostics: the report tells you whether the problem is DNS, the provider's filter, your antivirus or Discord itself.</p></details><details><summary>Why does my antivirus warn about it?</summary><p>The Windows version uses the WinDivert network driver and asks for administrator rights, which some machine-learning scanners flag. It is a false positive, and the full source code is public. Kaspersky blocks the driver completely and has to be removed for FreeDPI to work on Windows.</p></details><details><summary>Windows says &quot;Windows protected your PC&quot;.</summary><p>The installer is not code-signed yet. Click More info and then Run anyway. On macOS, open System Settings, Privacy and Security, and click Open Anyway.</p></details><details><summary>Is it free?</summary><p>Yes. FreeDPI is free and open source under the GPL-3.0 license, with no account, ads or telemetry.</p></details>
       </div>
     </section>
   </main>
@@ -177,7 +180,7 @@
     <div class="wrap footer">
       <div>
         <p>FreeDPI is a general-purpose networking tool for education, research and personal use. You are responsible for following the laws that apply where you live.</p>
-        <p><a href="https://github.com/hasanerman/FreeDPI">Source code</a> · <a href="https://github.com/hasanerman/FreeDPI/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/hasanerman/FreeDPI/issues">Report a problem</a> · GPL-3.0</p>
+        <p><a href="https://github.com/hasanerman/FreeDPI">Source code</a> · <a href="https://github.com/hasanerman/FreeDPI/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/hasanerman/FreeDPI/issues">Report a problem</a> · <a href="https://github.com/hasanerman/FreeDPI/tree/main/langs">Translate</a> · GPL-3.0</p>
       </div>
       <a class="author big" href="https://github.com/hasanerman"><img src="https://github.com/hasanerman.png?size=96" width="40" height="40" alt="" /><span><small>Made by</small>hasanerman</span></a>
     </div>

@@ -1,0 +1,134 @@
+{
+  "code": "de",
+  "name": "Deutsch",
+  "locale": "de_DE",
+  "appLang": "en",
+  "title": "FreeDPI: DPI-Sperren mit einem Klick umgehen, für Windows, macOS und Linux",
+  "description": "FreeDPI öffnet Discord und andere Seiten, die dein Internetanbieter sperrt, mit einem Klick. Eine kostenlose Open-Source-Alternative zu GoodbyeDPI mit einfacher Oberfläche für Windows, macOS und Linux. Kein VPN, kein Konto.",
+  "ogTitle": "FreeDPI: gesperrte Seiten mit einem Klick öffnen",
+  "ogDescription": "Findet selbst eine funktionierende DPI-Umgehung für dein Netz und passt sich an, wenn dein Anbieter seinen Filter ändert. Windows, macOS und Linux. Open Source, kein VPN.",
+  "nav": {
+    "features": "Funktionen",
+    "faq": "FAQ",
+    "language": "Sprache"
+  },
+  "hero": {
+    "title": "Gesperrte Seiten öffnen<br />mit <span>einem Klick</span>.",
+    "lead": "FreeDPI öffnet Discord und andere Seiten, die dein Internetanbieter sperrt. Es findet selbst eine funktionierende Einstellung für dein Netz und passt sich an, wenn dein Anbieter seinen Filter ändert. Kein VPN, kein Konto, kein Geschwindigkeitsverlust.",
+    "download": "FreeDPI herunterladen",
+    "downloadFor": {
+      "windows": "Für Windows herunterladen",
+      "macos": "Für macOS herunterladen",
+      "linux": "Für Linux herunterladen"
+    },
+    "allDownloads": "Alle Downloads",
+    "meta": "Windows, macOS und Linux · Kostenlos und Open Source",
+    "metaWithVersion": "Neueste Version {version} · Windows, macOS und Linux · Kostenlos und Open Source",
+    "demoHint": "Probier es aus: das ist die echte App. Drück den Knopf oder öffne die Einstellungen.",
+    "demoTitle": "FreeDPI Live-Demo"
+  },
+  "features": {
+    "title": "Alles passiert von selbst",
+    "lead": "Viele Anbieter sperren Seiten per Deep Packet Inspection: Der Filter liest den Namen der Seite im ersten Paket und trennt die Verbindung. FreeDPI sendet dieses Paket so, dass der Filter es nicht lesen kann, während dein Datenverkehr weiterhin direkt zum echten Server geht.",
+    "items": [
+      {
+        "title": "Ein Knopf",
+        "text": "Probiert die eingebauten Einstellungen nacheinander aus, prüft, ob deine Seiten wirklich öffnen, und behält die erste, die funktioniert."
+      },
+      {
+        "title": "Repariert sich selbst",
+        "text": "Prüft die Verbindung alle 45 Sekunden und wechselt die Einstellung, wenn dein Anbieter den Filter ändert, nach dem Ruhezustand oder in einem neuen Netz."
+      },
+      {
+        "title": "Jede Seite",
+        "text": "Nicht nur Discord. YouTube, Roblox, Wattpad und jede Domain, die du hinzufügst, oder die Umgehung nur für deine Liste."
+      },
+      {
+        "title": "DNS-Schutz",
+        "text": "Namensabfragen umgehen das DNS deines Anbieters, damit gefälschte Antworten dich nicht auf eine Sperrseite leiten."
+      },
+      {
+        "title": "Diagnose",
+        "text": "Der Debug-Modus prüft Netz, DNS und jede Seite Schritt für Schritt und erklärt in einfachen Worten, warum etwas nicht öffnet."
+      },
+      {
+        "title": "Läuft im Hintergrund",
+        "text": "Tray-Symbol, Autostart, Benachrichtigungen und signierte automatische Updates. Englisch, Türkisch und Russisch, helles und dunkles Design."
+      }
+    ]
+  },
+  "steps": {
+    "title": "Drei Schritte",
+    "lead": "Keine Skripte, keine Kommandozeile, nichts zu lernen.",
+    "items": [
+      {
+        "title": "Herunterladen und installieren",
+        "text": "Windows-Installer, macOS-App oder Linux-Paket aus dem neuesten Release."
+      },
+      {
+        "title": "Knopf drücken",
+        "text": "FreeDPI testet seine Einstellungen in deinem Netz. Das dauert meist nur ein paar Sekunden."
+      },
+      {
+        "title": "Seiten nutzen",
+        "text": "Schließ das Fenster; FreeDPI läuft im Tray weiter und verbindet sich bei Bedarf selbst neu."
+      }
+    ]
+  },
+  "gallery": {
+    "title": "Eine kleine, ruhige App",
+    "lead": "Ein Fenster, ein Knopf. Die Einstellungen bleiben im Hintergrund, bis du sie brauchst.",
+    "captions": [
+      "Aus",
+      "Suche nach einer Einstellung",
+      "Einstellungen",
+      "Debug-Modus"
+    ]
+  },
+  "platforms": {
+    "title": "Unterstützt",
+    "items": [
+      "Windows 10 und 11, 64-Bit. Nutzt GoodbyeDPI und den WinDivert-Treiber; funktioniert für alle Apps.",
+      "macOS 11 oder neuer, Apple Silicon und Intel. Eigene Rust-Engine über den System-Proxy.",
+      "Debian, Ubuntu, Kali und andere (.deb oder AppImage). Dieselbe Engine wie unter macOS, kein root nötig."
+    ],
+    "note": "Getestet bei türkischen Anbietern, darunter Superonline. Russland und andere Länder über die allgemeine Einstellungsliste."
+  },
+  "faq": {
+    "title": "Fragen",
+    "items": [
+      {
+        "q": "Ist FreeDPI ein VPN?",
+        "a": "Nein. Dein Datenverkehr geht direkt zur echten Seite. FreeDPI ändert nur, wie das erste Paket einer Verbindung gesendet wird, damit der Filter des Anbieters es nicht lesen kann. Deine IP-Adresse ändert sich nicht und es gibt keinen Geschwindigkeitsverlust. Da es kein VPN ist, verbirgt es auch nicht vor deinem Anbieter, welche Seiten du besuchst."
+      },
+      {
+        "q": "Was ist der Unterschied zu GoodbyeDPI?",
+        "a": "Unter Windows nutzt FreeDPI intern GoodbyeDPI, aber du musst kein Skript von Hand auswählen. Es probiert Einstellungen nacheinander aus, prüft, ob deine Seiten öffnen, behält die funktionierende und wechselt, wenn dein Anbieter den Filter ändert. Unter macOS und Linux läuft es mit einer eigenen Engine."
+      },
+      {
+        "q": "Discord öffnet immer noch nicht. Was nun?",
+        "a": "Beende Discord vollständig über das Tray und öffne es erneut, sobald FreeDPI Verbunden anzeigt. Wenn es weiterhin nicht klappt, schalte in den Einstellungen Debug ein und drück Diagnose starten: Der Bericht zeigt, ob das Problem am DNS, am Filter des Anbieters, am Virenscanner oder an Discord selbst liegt."
+      },
+      {
+        "q": "Warum warnt mein Virenscanner?",
+        "a": "Die Windows-Version nutzt den Netzwerktreiber WinDivert und fragt nach Administratorrechten, was manche Scanner mit maschinellem Lernen anschlagen lässt. Das ist ein Fehlalarm, der gesamte Quellcode ist öffentlich. Kaspersky blockiert den Treiber komplett und muss entfernt werden, damit FreeDPI unter Windows funktioniert."
+      },
+      {
+        "q": "Windows zeigt \"Der Computer wurde durch Windows geschützt\".",
+        "a": "Der Installer ist noch nicht signiert. Klick auf Weitere Informationen und dann auf Trotzdem ausführen. Unter macOS öffne Systemeinstellungen, Datenschutz & Sicherheit und klick auf Dennoch öffnen."
+      },
+      {
+        "q": "Ist es kostenlos?",
+        "a": "Ja. FreeDPI ist kostenlos und Open Source unter der GPL-3.0-Lizenz, ohne Konto, Werbung oder Telemetrie."
+      }
+    ]
+  },
+  "footer": {
+    "disclaimer": "FreeDPI ist ein allgemeines Netzwerkwerkzeug für Bildung, Forschung und den privaten Gebrauch. Du bist selbst dafür verantwortlich, die Gesetze an deinem Ort einzuhalten.",
+    "source": "Quellcode",
+    "changelog": "Änderungen",
+    "report": "Problem melden",
+    "translate": "Beim Übersetzen helfen",
+    "madeBy": "Entwickelt von"
+  }
+}

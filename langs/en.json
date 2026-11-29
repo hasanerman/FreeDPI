@@ -1,0 +1,134 @@
+{
+  "code": "en",
+  "name": "English",
+  "locale": "en_US",
+  "appLang": "en",
+  "title": "FreeDPI: one-click DPI bypass for Windows, macOS and Linux",
+  "description": "FreeDPI opens Discord and other sites blocked by your internet provider with one click. A free, open source GoodbyeDPI alternative with a simple interface for Windows, macOS and Linux. No VPN, no account.",
+  "ogTitle": "FreeDPI: open blocked sites with one click",
+  "ogDescription": "Finds a working DPI bypass for your network and fixes itself when your provider changes its filter. Windows, macOS and Linux. Open source, no VPN.",
+  "nav": {
+    "features": "Features",
+    "faq": "FAQ",
+    "language": "Language"
+  },
+  "hero": {
+    "title": "Open blocked sites<br />with <span>one click</span>.",
+    "lead": "FreeDPI opens Discord and other sites blocked by your internet provider. It finds a working setting for your network on its own and fixes itself when your provider changes its filter. No VPN, no account, no speed loss.",
+    "download": "Download FreeDPI",
+    "downloadFor": {
+      "windows": "Download for Windows",
+      "macos": "Download for macOS",
+      "linux": "Download for Linux"
+    },
+    "allDownloads": "All downloads",
+    "meta": "Windows, macOS and Linux · Free and open source",
+    "metaWithVersion": "Latest version {version} · Windows, macOS and Linux · Free and open source",
+    "demoHint": "Try it: this is the real app. Press the button or open the settings.",
+    "demoTitle": "FreeDPI live demo"
+  },
+  "features": {
+    "title": "Everything happens on its own",
+    "lead": "Many providers block sites with Deep Packet Inspection: the filter reads the site name in the first packet and cuts the connection. FreeDPI sends that packet in a way the filter cannot read, while your traffic still goes straight to the real server.",
+    "items": [
+      {
+        "title": "One button",
+        "text": "Tries its built-in settings one by one, checks that your sites really open, and keeps the first one that works."
+      },
+      {
+        "title": "Fixes itself",
+        "text": "Checks the connection every 45 seconds and switches settings if your provider changes its filter, after sleep or on a new network."
+      },
+      {
+        "title": "Every site",
+        "text": "Not limited to Discord. YouTube, Roblox, Wattpad and any domain you add work too, or limit the bypass to your list only."
+      },
+      {
+        "title": "DNS protection",
+        "text": "Name lookups avoid your provider's DNS, so fake answers cannot send you to a block page."
+      },
+      {
+        "title": "Diagnostics",
+        "text": "Debug mode checks your network, DNS and every site step by step and tells you in plain words why something does not open."
+      },
+      {
+        "title": "Runs in the background",
+        "text": "Tray icon, start with system, notifications and signed automatic updates. English, Turkish and Russian, light and dark theme."
+      }
+    ]
+  },
+  "steps": {
+    "title": "Three steps",
+    "lead": "No scripts, no command line, no settings to learn.",
+    "items": [
+      {
+        "title": "Download and install",
+        "text": "Windows installer, macOS app or Linux package from the latest release."
+      },
+      {
+        "title": "Press the button",
+        "text": "FreeDPI tests its settings on your network. It usually takes a few seconds."
+      },
+      {
+        "title": "Use your sites",
+        "text": "Close the window; FreeDPI keeps running in the tray and connects again on its own."
+      }
+    ]
+  },
+  "gallery": {
+    "title": "A small, calm app",
+    "lead": "One window, one button. Settings stay out of the way until you need them.",
+    "captions": [
+      "Off",
+      "Finding a setting",
+      "Settings",
+      "Debug mode"
+    ]
+  },
+  "platforms": {
+    "title": "Supported",
+    "items": [
+      "Windows 10 and 11, 64-bit. Uses GoodbyeDPI and the WinDivert driver; works for every app.",
+      "macOS 11 or later, Apple Silicon and Intel. Built-in Rust engine through the system proxy.",
+      "Debian, Ubuntu, Kali and others (.deb or AppImage). Same engine as macOS, no root needed."
+    ],
+    "note": "Tested on Turkish providers including Superonline. Russia and other countries through the general setting list."
+  },
+  "faq": {
+    "title": "Questions",
+    "items": [
+      {
+        "q": "Is FreeDPI a VPN?",
+        "a": "No. Your traffic goes directly to the real site. FreeDPI only changes how the first packet of a connection is sent so the provider's filter cannot read it. Your IP address does not change and there is no speed loss. Because it is not a VPN, it also does not hide which sites you visit from your provider."
+      },
+      {
+        "q": "How is it different from GoodbyeDPI?",
+        "a": "On Windows FreeDPI uses GoodbyeDPI under the hood, but you never pick a script by hand. It tries settings one by one, checks that your sites open, keeps the one that works and switches if your provider changes its filter. It also runs on macOS and Linux with its own engine."
+      },
+      {
+        "q": "Discord still does not open. What now?",
+        "a": "Quit Discord completely from the tray and open it again after FreeDPI shows Connected. If it still fails, open Settings, turn on Debug and press Run diagnostics: the report tells you whether the problem is DNS, the provider's filter, your antivirus or Discord itself."
+      },
+      {
+        "q": "Why does my antivirus warn about it?",
+        "a": "The Windows version uses the WinDivert network driver and asks for administrator rights, which some machine-learning scanners flag. It is a false positive, and the full source code is public. Kaspersky blocks the driver completely and has to be removed for FreeDPI to work on Windows."
+      },
+      {
+        "q": "Windows says \"Windows protected your PC\".",
+        "a": "The installer is not code-signed yet. Click More info and then Run anyway. On macOS, open System Settings, Privacy and Security, and click Open Anyway."
+      },
+      {
+        "q": "Is it free?",
+        "a": "Yes. FreeDPI is free and open source under the GPL-3.0 license, with no account, ads or telemetry."
+      }
+    ]
+  },
+  "footer": {
+    "disclaimer": "FreeDPI is a general-purpose networking tool for education, research and personal use. You are responsible for following the laws that apply where you live.",
+    "source": "Source code",
+    "changelog": "Changelog",
+    "report": "Report a problem",
+    "translate": "Translate",
+    "madeBy": "Made by"
+  }
+}

@@ -222,6 +222,16 @@ Planned next: code signing for Windows and macOS, and an Android version.
 
 Linux support is new. If something does not work on your distribution or desktop, please open an issue and mention both.
 
+## Translations
+
+The website is available in English, Türkçe, Русский, Deutsch and 简体中文, and anyone can add a language or fix a translation:
+
+- **Small fix:** open the file for your language in [`langs/`](langs/), click the pencil icon, change the text and open a pull request. No setup needed.
+- **New language:** copy [`langs/en.json`](langs/en.json) to a file named after your language code (for example `es.json`), translate the texts and open a pull request.
+- **Bigger changes:** fork the repository, change the language files, the site template in [`scripts/build-site.mjs`](scripts/build-site.mjs) or the app texts, preview with `npm run site`, and open a pull request with everything at once.
+
+[`langs/README.md`](langs/README.md) explains every field. The app itself is translated in [`src/i18n.ts`](src/i18n.ts) and [`src-tauri/src/i18n.rs`](src-tauri/src/i18n.rs); new app languages are welcome too.
+
 ## Command line
 
 | Argument | What it does |
@@ -276,6 +286,8 @@ src-tauri/src/
 src-tauri/resources/     Bundled GoodbyeDPI and WinDivert binaries for Windows
 third_party/             Licenses and checksums of bundled components
 docs/                    Website (GitHub Pages), live demo, screenshots and social preview
+langs/                   Website translations, one JSON file per language
+scripts/build-site.mjs   Builds the website pages from langs/
 ```
 
 ## Disclaimer

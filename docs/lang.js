@@ -1,7 +1,7 @@
 (function () {
   var KEY = "freedpi-site-lang";
-  var SUPPORTED = ["en", "tr"];
   var root = document.documentElement;
+  var SUPPORTED = (root.getAttribute("data-langs") || "en").split(",");
   var page = root.getAttribute("data-page-lang") || "en";
 
   function stored() {
@@ -30,8 +30,9 @@
   }
 
   var choice = stored();
-  if (!choice && page === "en" && preferred() === "tr" && !/bot|crawl|spider/i.test(navigator.userAgent)) {
-    location.replace("tr/" + location.search + location.hash);
+  var wanted = preferred();
+  if (!choice && page === "en" && wanted !== "en" && !/bot|crawl|spider/i.test(navigator.userAgent)) {
+    location.replace(wanted + "/" + location.search + location.hash);
     return;
   }
 

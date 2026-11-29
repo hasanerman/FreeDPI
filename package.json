@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
-    "build:demo": "vite build --mode demo --base ./ --outDir docs/demo --emptyOutDir"
+    "build:demo": "vite build --mode demo --base ./ --outDir docs/demo --emptyOutDir",
+    "site": "node scripts/build-site.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.3"

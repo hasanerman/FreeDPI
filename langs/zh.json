@@ -1,0 +1,134 @@
+{
+  "code": "zh",
+  "name": "简体中文",
+  "locale": "zh_CN",
+  "appLang": "en",
+  "title": "FreeDPI：一键绕过 DPI，支持 Windows、macOS 和 Linux",
+  "description": "FreeDPI 一键打开被网络运营商屏蔽的 Discord 等网站。免费开源的 GoodbyeDPI 替代品，界面简单，支持 Windows、macOS 和 Linux。不是 VPN，无需注册。",
+  "ogTitle": "FreeDPI：一键打开被屏蔽的网站",
+  "ogDescription": "自动为你的网络找到可用的 DPI 绕过设置，运营商更换过滤规则时会自行修复。支持 Windows、macOS 和 Linux。开源，不是 VPN。",
+  "nav": {
+    "features": "功能",
+    "faq": "常见问题",
+    "language": "语言"
+  },
+  "hero": {
+    "title": "一键打开<br /><span>被屏蔽的网站</span>。",
+    "lead": "FreeDPI 可以打开被网络运营商屏蔽的 Discord 等网站。它会自动为你的网络找到可用的设置，运营商更换过滤规则时也会自行修复。不是 VPN，无需账号，不影响网速。",
+    "download": "下载 FreeDPI",
+    "downloadFor": {
+      "windows": "下载 Windows 版",
+      "macos": "下载 macOS 版",
+      "linux": "下载 Linux 版"
+    },
+    "allDownloads": "全部下载",
+    "meta": "Windows、macOS 和 Linux · 免费开源",
+    "metaWithVersion": "最新版本 {version} · Windows、macOS 和 Linux · 免费开源",
+    "demoHint": "试一试：这是真实的应用界面。点击按钮或打开设置。",
+    "demoTitle": "FreeDPI 在线演示"
+  },
+  "features": {
+    "title": "一切自动完成",
+    "lead": "许多运营商使用深度包检测（DPI）屏蔽网站：过滤器读取第一个数据包中的网站名称并切断连接。FreeDPI 以过滤器无法识别的方式发送这个数据包，而你的流量仍然直接发往真实服务器。",
+    "items": [
+      {
+        "title": "一个按钮",
+        "text": "逐个尝试内置设置，检查你的网站是否真的能打开，并保留第一个可用的设置。"
+      },
+      {
+        "title": "自动修复",
+        "text": "每 45 秒检查一次连接；当运营商更换过滤规则、电脑从睡眠中唤醒或切换网络时，会自动切换设置。"
+      },
+      {
+        "title": "任何网站",
+        "text": "不只是 Discord。YouTube、Roblox、Wattpad 以及你添加的任何域名都可以，也可以只对你的列表生效。"
+      },
+      {
+        "title": "DNS 保护",
+        "text": "域名解析绕过运营商的 DNS，伪造的应答无法把你引到屏蔽页面。"
+      },
+      {
+        "title": "诊断",
+        "text": "调试模式会逐步检查你的网络、DNS 和每个网站，并用通俗的语言说明为什么打不开。"
+      },
+      {
+        "title": "后台运行",
+        "text": "托盘图标、开机启动、通知和签名的自动更新。支持英语、土耳其语和俄语界面，浅色和深色主题。"
+      }
+    ]
+  },
+  "steps": {
+    "title": "三个步骤",
+    "lead": "无需脚本，无需命令行，没有需要学习的设置。",
+    "items": [
+      {
+        "title": "下载并安装",
+        "text": "从最新版本中下载 Windows 安装程序、macOS 应用或 Linux 软件包。"
+      },
+      {
+        "title": "按下按钮",
+        "text": "FreeDPI 会在你的网络上测试各项设置，通常只需几秒钟。"
+      },
+      {
+        "title": "正常使用网站",
+        "text": "关闭窗口后，FreeDPI 会继续在托盘中运行，并在需要时自动重新连接。"
+      }
+    ]
+  },
+  "gallery": {
+    "title": "小巧安静的应用",
+    "lead": "一个窗口，一个按钮。设置在你需要之前不会打扰你。",
+    "captions": [
+      "关闭",
+      "正在寻找设置",
+      "设置",
+      "调试模式"
+    ]
+  },
+  "platforms": {
+    "title": "支持的平台",
+    "items": [
+      "Windows 10 和 11，64 位。使用 GoodbyeDPI 和 WinDivert 驱动，对所有应用生效。",
+      "macOS 11 及以上，支持 Apple Silicon 和 Intel。通过系统代理使用内置的 Rust 引擎。",
+      "Debian、Ubuntu、Kali 等（.deb 或 AppImage）。与 macOS 相同的引擎，无需 root 权限。"
+    ],
+    "note": "已在包括 Superonline 在内的土耳其运营商上测试。俄罗斯和其他国家通过通用设置列表支持。"
+  },
+  "faq": {
+    "title": "常见问题",
+    "items": [
+      {
+        "q": "FreeDPI 是 VPN 吗？",
+        "a": "不是。你的流量直接发往真实网站。FreeDPI 只改变连接中第一个数据包的发送方式，让运营商的过滤器无法识别。你的 IP 地址不会改变，网速也不会下降。由于它不是 VPN，也不会向运营商隐藏你访问了哪些网站。"
+      },
+      {
+        "q": "它和 GoodbyeDPI 有什么区别？",
+        "a": "在 Windows 上，FreeDPI 底层使用 GoodbyeDPI，但你不需要手动选择脚本。它会逐个尝试设置，检查网站能否打开，保留可用的设置，并在运营商更换过滤规则时自动切换。在 macOS 和 Linux 上，它使用自己的引擎运行。"
+      },
+      {
+        "q": "Discord 还是打不开，怎么办？",
+        "a": "在 FreeDPI 显示已连接后，从托盘完全退出 Discord 再重新打开。如果仍然不行，在设置中打开调试模式并点击运行诊断：报告会告诉你问题出在 DNS、运营商过滤、杀毒软件还是 Discord 本身。"
+      },
+      {
+        "q": "为什么杀毒软件会报警？",
+        "a": "Windows 版使用 WinDivert 网络驱动并需要管理员权限，一些基于机器学习的杀毒软件会因此报警。这是误报，全部源代码都是公开的。Kaspersky 会完全阻止该驱动，需要卸载后 FreeDPI 才能在 Windows 上运行。"
+      },
+      {
+        "q": "Windows 提示“Windows 已保护你的电脑”。",
+        "a": "安装程序目前还没有代码签名。点击“更多信息”，然后点击“仍要运行”。在 macOS 上，打开“系统设置”中的“隐私与安全性”，点击“仍要打开”。"
+      },
+      {
+        "q": "它是免费的吗？",
+        "a": "是的。FreeDPI 基于 GPL-3.0 许可证免费开源，没有账号、广告和遥测。"
+      }
+    ]
+  },
+  "footer": {
+    "disclaimer": "FreeDPI 是一款用于教育、研究和个人用途的通用网络工具。你需要自行遵守所在地区的法律法规。",
+    "source": "源代码",
+    "changelog": "更新日志",
+    "report": "报告问题",
+    "translate": "参与翻译",
+    "madeBy": "作者"
+  }
+}
