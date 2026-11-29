@@ -36,10 +36,10 @@ export function mockBackend(): Backend {
   const logHandlers: ((line: string) => void)[] = [];
   const logs: string[] = [
     "2026-11-07 12:00:01Z [I] FreeDPI started on windows",
-    "2026-11-07 12:00:04Z [I] trying setting 1/9",
+    "2026-11-07 12:00:04Z [I] try 1/9: setting 1",
     "2026-11-07 12:00:09Z [W] probe https://discord.com/api/v9/gateway failed (site_reset): connection reset",
     "2026-11-07 12:00:09Z [W] setting 1 did not work (5012 ms)",
-    "2026-11-07 12:00:10Z [I] trying setting 2/9",
+    "2026-11-07 12:00:10Z [I] try 2/9: setting 2",
     "2026-11-07 12:00:12Z [I] setting 2 works (1840 ms)",
     "2026-11-07 12:00:12Z [I] status On",
   ];

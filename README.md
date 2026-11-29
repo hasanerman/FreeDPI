@@ -10,8 +10,16 @@
 </p>
 
 <p align="center">
+  <a href="https://hasanerman.github.io/freedpi-web/"><strong>Website</strong></a> ·
+  <a href="https://hasanerman.github.io/freedpi-web/tr/"><strong>Türkçe</strong></a> ·
+  <a href="../../releases/latest"><strong>Download</strong></a>
+</p>
+
+<p align="center">
   <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/hasanerman/FreeDPI?label=release" /></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-informational" />
+  <a href="../../releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/hasanerman/FreeDPI/total?label=downloads" /></a>
+  <a href="../../stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/hasanerman/FreeDPI?style=flat" /></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/hasanerman/FreeDPI" /></a>
 </p>
 
@@ -34,7 +42,10 @@ You press one button. FreeDPI tries its built-in settings one by one, checks tha
 ## Features
 
 - **One button.** Finds a working setting for your network automatically.
-- **Self-healing.** While connected, FreeDPI checks the connection every 45 seconds and switches to another setting if your provider changes its filter. It also reconnects right after your computer wakes from sleep or joins another network, and shows a notification when the connection drops and when it is back.
+- **Self-healing.** While connected, FreeDPI checks the connection every 45 seconds and switches to another setting if your provider changes its filter. It also reconnects right after your computer wakes from sleep or joins another network, and after a VPN that broke the connection is turned off.
+- **Connection at a glance.** The main screen shows how long you have been connected, which setting is in use and the ping to your first test site.
+- **Diagnostics.** Debug mode shows a live log and checks your network, DNS, every test site and the engine step by step, then explains each problem in plain words.
+- **Notifications** when FreeDPI connects, disconnects, loses the connection or reconnects on its own. They can be turned off.
 - **Runs in the background.** Closing the window keeps FreeDPI running in the system tray on Windows and in the menu bar on macOS. Connect, disconnect, open and quit from the tray menu.
 - **Start with system.** Optionally starts when you log in and connects on its own.
 - **Works for every site.** FreeDPI is not limited to a list. The test sites under Settings > Advanced are only used to check which setting works on your network, and you can add any domain as a test site.
@@ -42,6 +53,7 @@ You press one button. FreeDPI tries its built-in settings one by one, checks tha
 - **Automatic updates.** FreeDPI checks for new versions every 30 minutes and whenever you open the window, announces them inside the app and installs them with one click. Every update is signed and verified before it is installed.
 - **Installer.** Start menu and desktop shortcuts on Windows, a standard app bundle on macOS, and a clean uninstaller.
 - **English, Turkish and Russian** interface, chosen automatically from your system language.
+- **Works with other apps.** Other programs can hand a blocked site to FreeDPI (see [Command line](#command-line)); [kestrel](https://github.com/hasanerman/kestrel) uses this for its "Open in FreeDPI" button.
 - **Light and dark theme.** Follows your system setting by default, or pick one under Settings > Theme.
 
 ## Supported
@@ -63,7 +75,7 @@ FreeDPI has been tested on Turkish providers, including Superonline. Other provi
 
 ## Install
 
-Download the latest version from [Releases](../../releases/latest).
+Download the latest version from the [website](https://hasanerman.github.io/freedpi-web/), which picks the right file for your system, or from [Releases](../../releases/latest).
 
 ### Windows
 
@@ -134,6 +146,10 @@ Restart a browser after connecting if it was already open.
 
 Each problem comes with a short explanation, such as "connection reset: most likely DPI blocking". The report can be copied or saved as a file to attach to an issue. Your local IP address is masked in it.
 
+<p align="center">
+  <img src="docs/screenshots/debug.png" width="260" alt="FreeDPI debug mode with live log" />
+</p>
+
 **After VPN** reconnects FreeDPI on its own when a VPN or another network change has broken the connection. As soon as the VPN is turned off or the network changes again, FreeDPI connects again without a click. It is on by default.
 
 **Notifications** turns the connect, disconnect and reconnect notifications on or off.
@@ -169,11 +185,11 @@ The macOS engine runs a local proxy on `127.0.0.1:18080`. It splits the first TL
 
 FreeDPI has no accounts, analytics or telemetry. It only connects to:
 
-- the sites you selected, to check that they open,
-- Cloudflare and Google DNS over HTTPS on macOS, to look up site addresses,
+- the sites you selected, to check that they open and to measure ping,
+- a DNS resolver to look up site addresses: on Windows, Yandex DNS (`77.88.8.8`) on a non-standard port; on macOS and Linux, Cloudflare and Google DNS over HTTPS,
 - GitHub, to check for new versions.
 
-FreeDPI is not a VPN. It does not hide your IP address or encrypt your traffic beyond what the sites themselves already do.
+FreeDPI is not a VPN. It does not hide your IP address or encrypt your traffic beyond what the sites themselves already do. Your provider can still see which servers you connect to; FreeDPI only stops its filter from blocking them. On Windows, DNS lookups are sent to the resolver unencrypted.
 
 ## Troubleshooting
 
@@ -185,7 +201,9 @@ FreeDPI is not a VPN. It does not hide your IP address or encrypt your traffic b
 
 **Discord voice channels.** Discord voice uses UDP. On Windows it goes through the same network driver; on macOS the system proxy only carries TCP, so voice traffic is not handled by FreeDPI there. If text chat works but voice does not, please open an issue with your provider.
 
-**Log files.** FreeDPI writes a log to `%LOCALAPPDATA%\com.freedpi.desktop\logs` on Windows and `~/Library/Logs/com.freedpi.desktop` on macOS. The Copy diagnostics button includes the most recent lines.
+**Log files.** FreeDPI writes a log to `%LOCALAPPDATA%\com.freedpi.desktop\logs` on Windows, `~/Library/Logs/com.freedpi.desktop` on macOS and `~/.local/share/com.freedpi.desktop/logs` on Linux. The Copy diagnostics button and the Debug report include the most recent lines.
+
+**Discord stays on "Starting..." or a black screen while FreeDPI is connected.** If Run diagnostics shows every Discord site as OK, the network is fine and the Discord installation itself is stuck. Quit Discord from the tray, delete `%LOCALAPPDATA%\Discord` and `%APPDATA%\discord`, and install Discord again. Your account and servers are not affected.
 
 **Removing all data.** The Windows uninstaller has a "Delete the application data" checkbox that also removes settings and logs.
 
@@ -203,6 +221,17 @@ FreeDPI is under active development. Bugs are fixed as they are reported, and fi
 Planned next: code signing for Windows and macOS, and an Android version.
 
 Linux support is new. If something does not work on your distribution or desktop, please open an issue and mention both.
+
+## Command line
+
+| Argument | What it does |
+| --- | --- |
+| `--tray` | Starts hidden in the tray and connects. Used by Start with system. |
+| `--add-site <domain>` | Adds the domain to your test sites and connects, or reconnects if FreeDPI is already on. If FreeDPI is already running, the running copy handles it. |
+
+```
+FreeDPI.exe --add-site example.com
+```
 
 ## Changelog
 
@@ -233,8 +262,10 @@ src-tauri/src/
   controller.rs          Connect, disconnect and self-healing logic
   catalog.rs             Regions, setting lists and test sites
   probe.rs               Checks whether the selected sites open
-  network.rs             Sleep and network change detection
-  log.rs                 Log file and diagnostics
+  network.rs             Sleep and network change detection, ping
+  log.rs                 Log file with levels and live log
+  diag.rs                Debug mode diagnostics (network, DNS, sites, engine)
+  notify.rs              Desktop notifications
   tray.rs                Tray icon and menu
   autostart.rs           Start with system (Task Scheduler, LaunchAgent)
   updater.rs             Signed automatic updates
@@ -244,7 +275,7 @@ src-tauri/src/
   engine/linuxproxy.rs   Linux system proxy (GNOME, KDE)
 src-tauri/resources/     Bundled GoodbyeDPI and WinDivert binaries for Windows
 third_party/             Licenses and checksums of bundled components
-docs/screenshots/        Images used in this README
+docs/                    Screenshots and social preview image
 ```
 
 ## Disclaimer
