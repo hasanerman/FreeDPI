@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://hasanerman.github.io/freedpi-web/"><strong>Website</strong></a> ·
-  <a href="https://hasanerman.github.io/freedpi-web/tr/"><strong>Türkçe</strong></a> ·
+  <a href="https://hasanerman.github.io/FreeDPI/"><strong>Website</strong></a> ·
+  <a href="https://hasanerman.github.io/FreeDPI/tr/"><strong>Türkçe</strong></a> ·
   <a href="../../releases/latest"><strong>Download</strong></a>
 </p>
 
@@ -75,7 +75,7 @@ FreeDPI has been tested on Turkish providers, including Superonline. Other provi
 
 ## Install
 
-Download the latest version from the [website](https://hasanerman.github.io/freedpi-web/), which picks the right file for your system, or from [Releases](../../releases/latest).
+Download the latest version from the [website](https://hasanerman.github.io/FreeDPI/), which picks the right file for your system, or from [Releases](../../releases/latest).
 
 ### Windows
 
@@ -275,7 +275,7 @@ src-tauri/src/
   engine/linuxproxy.rs   Linux system proxy (GNOME, KDE)
 src-tauri/resources/     Bundled GoodbyeDPI and WinDivert binaries for Windows
 third_party/             Licenses and checksums of bundled components
-docs/                    Screenshots and social preview image
+docs/                    Website (GitHub Pages), live demo, screenshots and social preview
 ```
 
 ## Disclaimer
