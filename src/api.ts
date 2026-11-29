@@ -46,7 +46,7 @@ export async function createBackend(): Promise<Backend> {
   if ("__TAURI_INTERNALS__" in window) {
     return tauriBackend();
   }
-  if (import.meta.env.DEV) {
+  if (import.meta.env.DEV || import.meta.env.MODE === "demo") {
     const { mockBackend } = await import("./dev/mock");
     return mockBackend();
   }
