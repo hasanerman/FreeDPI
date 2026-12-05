@@ -199,6 +199,11 @@ FreeDPI is not a VPN. It does not hide your IP address or encrypt your traffic b
 
 **macOS: a site opens in the browser but not in an app.** The app was probably started before FreeDPI connected. Quit the app and open it again.
 
+**macOS or Linux: no internet after FreeDPI was force-killed.** Opening FreeDPI again resets the system proxy automatically. If you need to reset it manually (for example after `kill -9`):
+- **macOS:** turn off Web Proxy and Secure Web Proxy in **System Settings > Network > Wi-Fi > Details > Proxies**, or run `networksetup -setwebproxystate Wi-Fi off` and `networksetup -setsecurewebproxystate Wi-Fi off` (replace `Wi-Fi` with your service name from `networksetup -listallnetworkservices`).
+- **Linux (GNOME):** run `gsettings set org.gnome.system.proxy mode none`.
+- **Linux (KDE):** run `kwriteconfig6 --file kioslaverc --group "Proxy Settings" --key ProxyType 0` (or `kwriteconfig5`).
+
 **Discord voice channels.** Discord voice uses UDP. On Windows it goes through the same network driver; on macOS the system proxy only carries TCP, so voice traffic is not handled by FreeDPI there. If text chat works but voice does not, please open an issue with your provider.
 
 **Log files.** FreeDPI writes a log to `%LOCALAPPDATA%\com.freedpi.desktop\logs` on Windows, `~/Library/Logs/com.freedpi.desktop` on macOS and `~/.local/share/com.freedpi.desktop/logs` on Linux. The Copy diagnostics button and the Debug report include the most recent lines.
