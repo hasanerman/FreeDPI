@@ -57,6 +57,7 @@ impl Method {
 
     pub fn apply(&self, data: &[u8]) -> (Vec<u8>, Option<usize>) {
         let sni = tls::sni_offset(data);
+        let host = if sni.is_none() { http_host_offset(data) } else { None };
         let mut out = data.to_vec();
         let mut record_at = None;
 
@@ -67,9 +68,11 @@ impl Method {
             }
         }
 
+        let target = sni.or(host);
         let split_at = self
             .split
-            .and_then(|p| p.resolve(sni))
+            .and_then(|p| p.resolve(target))
+            .or_else(|| host.map(|h| h + 1))
             .map(|at| match record_at {
                 Some(r) if at >= r => at + 5,
                 _ => at,
@@ -99,6 +102,18 @@ impl Method {
         }
         stream.write_all(&payload[at..]).await
     }
+}
+
+fn http_host_offset(data: &[u8]) -> Option<usize> {
+    let text = std::str::from_utf8(data).ok()?;
+    let lower = text.to_ascii_lowercase();
+    let idx = lower.find("\r\nhost:")?;
+    let mut pos = idx + 7;
+    let bytes = data;
+    while matches!(bytes.get(pos), Some(b' ' | b'\t')) {
+        pos += 1;
+    }
+    (pos < bytes.len() && bytes[pos] != b'\r' && bytes[pos] != b'\n').then_some(pos)
 }
 
 #[cfg(test)]
@@ -149,5 +164,14 @@ mod tests {
         let (out, at) = Method::parse("tlsrec=sni+1 split=sni+1").unwrap().apply(data);
         assert_eq!(out, data);
         assert_eq!(at, None);
+    }
+
+    #[test]
+    fn splits_plain_http_host() {
+        let req = b"GET / HTTP/1.1\r\nHost: discord.com\r\nConnection: close\r\n\r\n";
+        let (out, at) = Method::parse("tlsrec=sni+1 split=sni+3").unwrap().apply(req);
+        assert_eq!(out, req);
+        let at = at.unwrap();
+        assert_eq!(&out[at..at + 8], b"cord.com");
     }
 }
