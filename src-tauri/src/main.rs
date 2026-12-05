@@ -24,6 +24,9 @@ use tauri::{Manager, RunEvent, WindowEvent};
 use controller::Controller;
 
 fn main() {
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    install_panic_cleanup();
+
     let args: Vec<String> = std::env::args().collect();
     let requested_site = catalog::site_argument(&args);
     let start_in_tray = requested_site.is_none() && args.iter().any(|arg| arg == autostart::TRAY_ARG);
@@ -48,6 +51,8 @@ fn main() {
             let controller = Arc::new(Controller::new(app.handle())?);
             tray::create(app.handle(), &controller.settings())?;
             app.manage(controller.clone());
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            watch_signals(app.handle().clone(), controller.clone());
             network::watch(controller.clone());
             if let Some(site) = requested_site.clone() {
                 tray::show_window(app.handle());
@@ -100,5 +105,43 @@ fn main() {
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => tray::show_window(app),
         _ => {}
+    });
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn install_panic_cleanup() {
+    // sigkill cannot be caught
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        engine::Engine::cleanup_on_exit();
+        previous(info);
+    }));
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+async fn next_signal(sig: &mut Option<tokio::signal::unix::Signal>) {
+    match sig {
+        Some(s) => {
+            s.recv().await;
+        }
+        None => std::future::pending::<()>().await,
+    }
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn watch_signals(app: tauri::AppHandle, controller: Arc<Controller>) {
+    tauri::async_runtime::spawn(async move {
+        use tokio::signal::unix::{signal, SignalKind};
+        let mut sigterm = signal(SignalKind::terminate()).ok();
+        let mut sigint = signal(SignalKind::interrupt()).ok();
+        let mut sighup = signal(SignalKind::hangup()).ok();
+        tokio::select! {
+            _ = next_signal(&mut sigterm) => {}
+            _ = next_signal(&mut sigint) => {}
+            _ = next_signal(&mut sighup) => {}
+        }
+        controller.disconnect().await;
+        let _ = tokio::task::spawn_blocking(engine::Engine::cleanup_on_exit).await;
+        app.exit(0);
     });
 }
