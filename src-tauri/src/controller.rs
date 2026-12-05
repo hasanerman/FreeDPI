@@ -237,6 +237,8 @@ impl Controller {
             urls: urls.clone(),
             proxy_port: self.proxy_port().await,
             connected: status.phase == Phase::On,
+            custom_doh: settings.custom_doh.clone(),
+            windows_dns: settings.windows_dns.clone(),
             summary: vec![
                 format!("status: {:?}, setting {}/{}", status.phase, status.step, status.total),
                 format!("region: {:?}, only test sites: {}", settings.region, settings.selective),
@@ -467,7 +469,11 @@ impl Controller {
             log::write(format!("try {}/{total}: setting {number}", index + 1));
             let started = std::time::Instant::now();
 
-            let mut running = match self.engine.start(&profile, only.as_deref()).await {
+            let mut running = match self
+                .engine
+                .start(&profile, only.as_deref(), &settings.windows_dns, &settings.custom_doh)
+                .await
+            {
                 Ok(running) => running,
                 Err(error) if error.fatal() => return Err(Stop::Failed(error)),
                 Err(error) => {
