@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::io;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -13,6 +13,7 @@ const ENDPOINTS: &[&str] = &[
 ];
 const TTL: Duration = Duration::from_secs(300);
 const TYPE_A: u16 = 1;
+const TYPE_AAAA: u16 = 28;
 const CLASS_IN: u16 = 1;
 
 static DOH_FAILED: AtomicBool = AtomicBool::new(false);
@@ -21,6 +22,7 @@ static WARNED: AtomicBool = AtomicBool::new(false);
 pub struct Resolver {
     client: reqwest::Client,
     cache: Mutex<HashMap<String, (Vec<IpAddr>, Instant)>>,
+    custom: Mutex<Option<String>>,
     preferred: AtomicUsize,
 }
 
@@ -34,7 +36,20 @@ impl Resolver {
         Self {
             client,
             cache: Mutex::new(HashMap::new()),
+            custom: Mutex::new(None),
             preferred: AtomicUsize::new(0),
+        }
+    }
+
+    pub fn set_custom(&self, url: &str) {
+        let next = (!url.trim().is_empty()).then(|| url.trim().to_string());
+        if let Ok(mut slot) = self.custom.lock() {
+            if *slot != next {
+                *slot = next;
+                if let Ok(mut cache) = self.cache.lock() {
+                    cache.clear();
+                }
+            }
         }
     }
 
@@ -47,11 +62,22 @@ impl Resolver {
         if !is_hostname(&host) {
             return None;
         }
-        let packet = encode_query(&host)?;
+        let query_a = encode_query_for(&host, TYPE_A)?;
+        let query_aaaa = encode_query_for(&host, TYPE_AAAA)?;
+
+        let custom = self.custom.lock().ok().and_then(|g| g.clone());
+        if let Some(endpoint) = custom {
+            if let Some(ips) = self.query_both(&endpoint, &query_a, &query_aaaa).await {
+                DOH_FAILED.store(false, Ordering::Relaxed);
+                WARNED.store(false, Ordering::Relaxed);
+                return Some(ips);
+            }
+        }
+
         let start = self.preferred.load(Ordering::Relaxed) % ENDPOINTS.len();
         for offset in 0..ENDPOINTS.len() {
             let idx = (start + offset) % ENDPOINTS.len();
-            if let Some(ips) = self.query(ENDPOINTS[idx], &packet).await {
+            if let Some(ips) = self.query_both(ENDPOINTS[idx], &query_a, &query_aaaa).await {
                 self.preferred.store(idx, Ordering::Relaxed);
                 DOH_FAILED.store(false, Ordering::Relaxed);
                 WARNED.store(false, Ordering::Relaxed);
@@ -63,6 +89,14 @@ impl Resolver {
             crate::log::warn("all secure DNS endpoints failed, falling back to system DNS");
         }
         None
+    }
+
+    async fn query_both(&self, endpoint: &str, query_a: &[u8], query_aaaa: &[u8]) -> Option<Vec<IpAddr>> {
+        // aaaa fallback for ipv6
+        if let Some(ips) = self.query(endpoint, query_a).await {
+            return Some(ips);
+        }
+        self.query(endpoint, query_aaaa).await
     }
 
     pub async fn lookup(&self, host: &str) -> io::Result<Vec<IpAddr>> {
@@ -110,12 +144,12 @@ impl Resolver {
             return None;
         }
         let bytes = response.bytes().await.ok()?;
-        let ips = parse_a_records(&bytes);
+        let ips = parse_records(&bytes);
         (!ips.is_empty()).then_some(ips)
     }
 }
 
-fn encode_query(host: &str) -> Option<Vec<u8>> {
+fn encode_query_for(host: &str, qtype: u16) -> Option<Vec<u8>> {
     let trimmed = host.trim_end_matches('.');
     if trimmed.is_empty() {
         return None;
@@ -128,7 +162,9 @@ fn encode_query(host: &str) -> Option<Vec<u8>> {
         out.push(label.len() as u8);
         out.extend_from_slice(label.as_bytes());
     }
-    out.extend_from_slice(&[0x00, 0x00, 0x01, 0x00, 0x01]);
+    out.push(0x00);
+    out.extend_from_slice(&qtype.to_be_bytes());
+    out.extend_from_slice(&CLASS_IN.to_be_bytes());
     Some(out)
 }
 
@@ -160,7 +196,7 @@ fn skip_name(data: &[u8], pos: &mut usize) -> Option<()> {
     }
 }
 
-fn parse_a_records(data: &[u8]) -> Vec<IpAddr> {
+fn parse_records(data: &[u8]) -> Vec<IpAddr> {
     let mut ips = Vec::new();
     if data.len() < 12 || (data[3] & 0x0f) != 0 {
         return ips;
@@ -195,8 +231,14 @@ fn parse_a_records(data: &[u8]) -> Vec<IpAddr> {
         if pos + rdlen > data.len() {
             return ips;
         }
-        if rtype == TYPE_A && rclass == CLASS_IN && rdlen == 4 {
-            ips.push(IpAddr::V4(Ipv4Addr::new(data[pos], data[pos + 1], data[pos + 2], data[pos + 3])));
+        if rclass == CLASS_IN {
+            if rtype == TYPE_A && rdlen == 4 {
+                ips.push(IpAddr::V4(Ipv4Addr::new(data[pos], data[pos + 1], data[pos + 2], data[pos + 3])));
+            } else if rtype == TYPE_AAAA && rdlen == 16 {
+                if let Ok(octets) = <[u8; 16]>::try_from(&data[pos..pos + 16]) {
+                    ips.push(IpAddr::V6(Ipv6Addr::from(octets)));
+                }
+            }
         }
         pos += rdlen;
     }
@@ -229,7 +271,7 @@ mod tests {
 
     #[test]
     fn encodes_and_parses_wire_dns() {
-        let query = encode_query("discord.com").unwrap();
+        let query = encode_query_for("discord.com", TYPE_A).unwrap();
         assert_eq!(&query[12..20], b"\x07discord");
         let mut reply = query.clone();
         reply[2] = 0x81;
@@ -243,6 +285,26 @@ mod tests {
             0x00, 0x04,
             162, 159, 135, 232,
         ]);
-        assert_eq!(parse_a_records(&reply), vec![IpAddr::V4(Ipv4Addr::new(162, 159, 135, 232))]);
+        assert_eq!(parse_records(&reply), vec![IpAddr::V4(Ipv4Addr::new(162, 159, 135, 232))]);
+    }
+
+    #[test]
+    fn encodes_and_parses_aaaa_dns() {
+        let query = encode_query_for("discord.com", TYPE_AAAA).unwrap();
+        assert_eq!(&query[query.len() - 4..query.len() - 2], &TYPE_AAAA.to_be_bytes());
+        let mut reply = query.clone();
+        reply[2] = 0x81;
+        reply[3] = 0x80;
+        reply[7] = 1;
+        let expected: Ipv6Addr = "2606:4700:4700::1111".parse().unwrap();
+        reply.extend_from_slice(&[
+            0xc0, 0x0c,
+            0x00, 0x1c,
+            0x00, 0x01,
+            0x00, 0x00, 0x00, 0x3c,
+            0x00, 0x10,
+        ]);
+        reply.extend_from_slice(&expected.octets());
+        assert_eq!(parse_records(&reply), vec![IpAddr::V6(expected)]);
     }
 }
