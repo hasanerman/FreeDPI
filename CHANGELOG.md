@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4
+
+- Added region presets for Iran, Pakistan, Egypt and Vietnam alongside Turkey and Russia, with region-aware profile ordering on Windows, macOS and Linux.
+- Added Windows GoodbyeDPI profiles using `--fake-from-hex`, `--fake-gen`, `--fake-resend` and `--frag-by-sni` for stricter DPI networks.
+- Added multi-record TLS splitting (`tlsrec=a,b`) and multi-segment chunking (`chunk=N`) around the SNI in the macOS/Linux Rust proxy.
+- Added an optional custom DoH server URL on macOS/Linux, IPv6 (`AAAA`) DoH fallback, and selectable Windows DNS resolvers (Yandex, Cloudflare, Quad9, AdGuard or System DNS) under Settings > Advanced.
+- Expanded diagnostics block-page IP detection (including Iran `10.10.34.34`–`36` and DNS sinkholes) and wired diagnostics to test the selected DNS / custom DoH server.
+
 ## 1.0.3
 
 - Updates now download while FreeDPI is still connected, show download progress, and keep the retry banner if downloading fails.
