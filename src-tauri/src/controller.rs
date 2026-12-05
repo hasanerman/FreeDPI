@@ -39,20 +39,21 @@ pub struct Status {
     pub error: Option<String>,
     pub since: Option<u64>,
     pub port: Option<u16>,
+    pub manual_proxy: bool,
 }
 
 impl Status {
     fn new(phase: Phase) -> Self {
-        Self { phase, step: 0, total: 0, profile: None, error: None, since: None, port: None }
+        Self { phase, step: 0, total: 0, profile: None, error: None, since: None, port: None, manual_proxy: false }
     }
 
     fn connecting(step: usize, total: usize) -> Self {
         Self { step, total, ..Self::new(Phase::Connecting) }
     }
 
-    fn on(profile: String, step: usize, total: usize, port: Option<u16>) -> Self {
+    fn on(profile: String, step: usize, total: usize, port: Option<u16>, manual_proxy: bool) -> Self {
         let since = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
-        Self { profile: Some(profile), step, total, since: Some(since), port, ..Self::new(Phase::On) }
+        Self { profile: Some(profile), step, total, since: Some(since), port, manual_proxy, ..Self::new(Phase::On) }
     }
 
     fn failed(error: &EngineError) -> Self {
@@ -284,14 +285,22 @@ impl Controller {
             if matches!(status.phase, Phase::Connecting | Phase::On | Phase::Stopping) {
                 return;
             }
+            // install cancel before publishing connecting
+            *lock(&self.cancel) = Some(sender);
+            *lock(&self.wanted) = true;
             *status = Status::connecting(0, 0);
         }
-        *lock(&self.cancel) = Some(sender);
-        *lock(&self.wanted) = true;
         self.publish();
 
         let mut session = self.session.lock().await;
-        let result = self.search(&mut cancel).await;
+        let result = match self.search(&mut cancel).await {
+            Ok((running, _)) if *cancel.borrow() => {
+                running.stop().await;
+                self.update(|s| s.engine_active = false);
+                Err(Stop::Cancelled)
+            }
+            other => other,
+        };
         *lock(&self.cancel) = None;
 
         let recovering = std::mem::take(&mut *lock(&self.recovering));
@@ -307,10 +316,11 @@ impl Controller {
         match result {
             Ok((running, profile)) => {
                 let port = running.probe_proxy();
+                let manual_proxy = running.manual_proxy();
                 *session = Some(running);
                 self.update(|s| s.profile = Some(profile.clone()));
                 let number = self.profile_number(&profile);
-                self.set_status(Status::on(profile, number.0, number.1, port));
+                self.set_status(Status::on(profile, number.0, number.1, port, manual_proxy));
             }
             Err(Stop::Cancelled) => self.set_status(Status::new(Phase::Off)),
             Err(Stop::Failed(error)) => self.set_status(Status::failed(&error)),
@@ -499,5 +509,52 @@ impl Controller {
             return Ok((running, profile));
         }
         Err(Stop::Failed(EngineError::NoProfile))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn disconnect_while_connecting_ends_off() {
+        let phase = std::sync::Arc::new(Mutex::new(Phase::Off));
+        let cancel: std::sync::Arc<Mutex<Option<watch::Sender<bool>>>> = std::sync::Arc::new(Mutex::new(None));
+        let session: std::sync::Arc<AsyncMutex<Option<()>>> = std::sync::Arc::new(AsyncMutex::new(None));
+
+        let (p1, c1, s1) = (phase.clone(), cancel.clone(), session.clone());
+        let connect_task = tokio::spawn(async move {
+            let (tx, rx) = watch::channel(false);
+            {
+                let mut st = lock(&p1);
+                *lock(&c1) = Some(tx);
+                *st = Phase::Connecting;
+            }
+            let mut guard = s1.lock().await;
+            tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+            let outcome = if *rx.borrow() { None } else { Some(()) };
+            *lock(&c1) = None;
+            match outcome {
+                Some(v) => {
+                    *guard = Some(v);
+                    *lock(&p1) = Phase::On;
+                }
+                None => *lock(&p1) = Phase::Off,
+            }
+        });
+
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        if let Some(tx) = lock(&cancel).as_ref() {
+            let _ = tx.send(true);
+        }
+        {
+            let mut guard = session.lock().await;
+            guard.take();
+            *lock(&phase) = Phase::Off;
+        }
+        connect_task.await.unwrap();
+
+        assert_eq!(*lock(&phase), Phase::Off);
+        assert!(session.lock().await.is_none());
     }
 }
