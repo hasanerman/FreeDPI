@@ -16,10 +16,28 @@ use crate::system::{hide_window, run};
 
 const ERROR_ELEVATION_REQUIRED: i32 = 740;
 const WARMUP: Duration = Duration::from_millis(1500);
-const DNS: &[&str] = &[
-    "--dns-addr", "77.88.8.8", "--dns-port", "1253",
-    "--dnsv6-addr", "2a02:6b8::feed:0ff", "--dnsv6-port", "1253",
-];
+
+pub fn dns_args(choice: &str) -> &'static [&'static str] {
+    match choice {
+        "cloudflare" => &[
+            "--dns-addr", "1.1.1.1", "--dns-port", "53",
+            "--dnsv6-addr", "2606:4700:4700::1111", "--dnsv6-port", "53",
+        ],
+        "quad9" => &[
+            "--dns-addr", "9.9.9.9", "--dns-port", "53",
+            "--dnsv6-addr", "2620:fe::fe", "--dnsv6-port", "53",
+        ],
+        "adguard" => &[
+            "--dns-addr", "94.140.14.140", "--dns-port", "53",
+            "--dnsv6-addr", "2a10:50c0::1:ff", "--dnsv6-port", "53",
+        ],
+        "system" => &[],
+        _ => &[
+            "--dns-addr", "77.88.8.8", "--dns-port", "1253",
+            "--dnsv6-addr", "2a02:6b8::feed:0ff", "--dnsv6-port", "1253",
+        ],
+    }
+}
 
 pub struct Engine {
     exe: PathBuf,
@@ -61,9 +79,9 @@ impl Engine {
         Ok(())
     }
 
-    pub async fn start(&self, profile: &str, only: Option<&[String]>) -> Result<Running, EngineError> {
+    pub async fn start(&self, profile: &str, only: Option<&[String]>, windows_dns: &str, _custom_doh: &str) -> Result<Running, EngineError> {
         let mut command = Command::new(&self.exe);
-        command.args(profile.split_whitespace()).args(DNS);
+        command.args(profile.split_whitespace()).args(dns_args(windows_dns));
         if let Some(domains) = only {
             let list = std::env::temp_dir().join(format!("freedpi-blacklist-{}.txt", std::process::id()));
             std::fs::write(&list, domains.join("\n")).map_err(|e| EngineError::Failed(e.to_string()))?;
