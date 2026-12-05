@@ -133,8 +133,7 @@ mod tests {
 
     #[test]
     fn preferences_are_sanitized() {
-        let mut settings = Settings::default();
-        settings.profile = Some("-9".into());
+        let mut settings = Settings { profile: Some("-9".into()), ..Default::default() };
         settings.apply(Preferences {
             region: Region::Turkey,
             targets: vec!["discord".into(), "unknown".into()],
