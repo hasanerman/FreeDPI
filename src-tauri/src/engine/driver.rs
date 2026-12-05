@@ -38,7 +38,9 @@ impl Engine {
         catalog::goodbyedpi_profiles(region)
     }
 
-    pub fn recover() {}
+    pub fn recover() {
+        Self::unload();
+    }
 
     pub fn unload() {
         let _ = run("taskkill", &["/F", "/IM", "goodbyedpi.exe"]);
@@ -63,7 +65,7 @@ impl Engine {
         let mut command = Command::new(&self.exe);
         command.args(profile.split_whitespace()).args(DNS);
         if let Some(domains) = only {
-            let list = std::env::temp_dir().join("freedpi-blacklist.txt");
+            let list = std::env::temp_dir().join(format!("freedpi-blacklist-{}.txt", std::process::id()));
             std::fs::write(&list, domains.join("\n")).map_err(|e| EngineError::Failed(e.to_string()))?;
             command.arg("--blacklist").arg(list);
         }
@@ -94,6 +96,10 @@ impl Running {
         None
     }
 
+    pub fn manual_proxy(&self) -> bool {
+        false
+    }
+
     pub async fn activate(&mut self) -> Result<(), EngineError> {
         Ok(())
     }
@@ -106,6 +112,7 @@ impl Running {
         let mut child = self.child;
         let _ = child.kill();
         let _ = tokio::task::spawn_blocking(move || child.wait()).await;
+        let _ = std::fs::remove_file(std::env::temp_dir().join(format!("freedpi-blacklist-{}.txt", std::process::id())));
     }
 }
 
