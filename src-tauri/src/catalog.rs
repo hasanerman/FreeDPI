@@ -7,6 +7,10 @@ pub enum Region {
     Auto,
     Turkey,
     Russia,
+    Iran,
+    Pakistan,
+    Egypt,
+    Vietnam,
     Other,
 }
 
@@ -78,14 +82,60 @@ pub fn covers(domains: &[String], host: &str) -> bool {
 
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn goodbyedpi_profiles(region: Region) -> Vec<&'static str> {
-    const TURKEY: &[&str] = &["-5 --wrong-seq --reverse-frag", "-5 --set-ttl 5", "-5", "--set-ttl 3", "-9"];
-    const RUSSIA: &[&str] = &["-9", "-5 --wrong-seq --reverse-frag -q", "-6 -q", "-7 -q"];
+    // fake clienthello for www.google.com
+    const TURKEY: &[&str] = &[
+        "-5 --wrong-seq --reverse-frag",
+        "-5 --frag-by-sni --reverse-frag",
+        "-5 --set-ttl 5",
+        "-5",
+        "--set-ttl 3",
+        "-9",
+    ];
+    const RUSSIA: &[&str] = &[
+        "-9 -e 1 --fake-gen 29 --fake-from-hex 160301004e0100004a03030102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20000004130113020100001d000b0002010000000013001100000e7777772e676f6f676c652e636f6d",
+        "-9 --frag-by-sni --fake-gen 5 --fake-resend 3",
+        "-9",
+        "-5 --wrong-seq --reverse-frag -q --fake-gen 10",
+        "-5 --wrong-seq --reverse-frag -q",
+        "-6 -q",
+        "-7 -q",
+    ];
+    const IRAN: &[&str] = &[
+        "-9 -e 1 --frag-by-sni --fake-gen 29 --fake-from-hex 160301004e0100004a03030102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20000004130113020100001d000b0002010000000013001100000e7777772e676f6f676c652e636f6d",
+        "-5 -e 1 --frag-by-sni --wrong-seq --reverse-frag -q",
+        "-9 --frag-by-sni --fake-resend 3",
+        "-9",
+    ];
+    const PAKISTAN: &[&str] = &[
+        "-9 --frag-by-sni",
+        "-9 --fake-gen 10 --fake-from-hex 160301004e0100004a03030102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20000004130113020100001d000b0002010000000013001100000e7777772e676f6f676c652e636f6d",
+        "-5 --wrong-seq --reverse-frag -q",
+        "-9",
+        "-6 -q",
+    ];
+    const EGYPT: &[&str] = &[
+        "-9 --frag-by-sni",
+        "-5 --frag-by-sni --reverse-frag",
+        "-9 --fake-gen 5",
+        "-9",
+        "-5",
+    ];
+    const VIETNAM: &[&str] = &[
+        "-5 --frag-by-sni --reverse-frag",
+        "-9",
+        "-5",
+        "-1",
+    ];
     const COMMON: &[&str] = &["-9", "-6", "-7", "-8", "-5", "-4", "-3", "-2", "-1"];
     let lists: &[&[&str]] = match region {
         Region::Turkey => &[TURKEY, COMMON],
         Region::Russia => &[RUSSIA, COMMON],
+        Region::Iran => &[IRAN, COMMON],
+        Region::Pakistan => &[PAKISTAN, COMMON],
+        Region::Egypt => &[EGYPT, COMMON],
+        Region::Vietnam => &[VIETNAM, COMMON],
         Region::Other => &[COMMON],
-        Region::Auto => &[TURKEY, RUSSIA, COMMON],
+        Region::Auto => &[TURKEY, RUSSIA, PAKISTAN, EGYPT, COMMON],
     };
     let mut out: Vec<&'static str> = Vec::new();
     for profile in lists.iter().flat_map(|list| list.iter()) {
@@ -97,10 +147,41 @@ pub fn goodbyedpi_profiles(region: Region) -> Vec<&'static str> {
 }
 
 #[cfg_attr(windows, allow(dead_code))]
-pub fn proxy_profiles(_region: Region) -> Vec<&'static str> {
-    vec![
+pub fn proxy_profiles(region: Region) -> Vec<&'static str> {
+    const TURKEY: &[&str] = &[
         "split=1 disorder=1",
         "tlsrec=sni+1 split=sni+3 disorder=1",
+        "split=sni+1 disorder=1",
+        "tlsrec=sni+1,sni+4 split=sni+2 disorder=1",
+    ];
+    const RUSSIA: &[&str] = &[
+        "tlsrec=sni+1,sni+4 split=sni+2 disorder=1",
+        "tlsrec=sni+1,sni+4 chunk=2 delay=10",
+        "tlsrec=sni+1 split=sni+3 disorder=1",
+        "chunk=2 delay=5 disorder=1",
+    ];
+    const IRAN: &[&str] = &[
+        "tlsrec=sni+1,sni+4 chunk=2 delay=20",
+        "tlsrec=sni+1,sni+4 chunk=4 delay=10",
+        "chunk=1 delay=10",
+        "tlsrec=sni+1,sni+4 split=sni+2 disorder=1",
+    ];
+    const STRICT: &[&str] = &[
+        "tlsrec=sni+1,sni+4 split=sni+2 disorder=1",
+        "tlsrec=sni+1 split=sni+3 disorder=1",
+        "tlsrec=sni+1,sni+4 chunk=4 delay=10",
+        "split=1 disorder=1",
+    ];
+    const VIETNAM: &[&str] = &[
+        "split=1 disorder=1",
+        "tlsrec=sni+1 split=sni+3",
+        "split=sni+1",
+    ];
+    const COMMON: &[&str] = &[
+        "split=1 disorder=1",
+        "tlsrec=sni+1 split=sni+3 disorder=1",
+        "tlsrec=sni+1,sni+4 split=sni+2 disorder=1",
+        "tlsrec=sni+1,sni+4 chunk=2 delay=10",
         "split=sni+1 disorder=1",
         "tlsrec=sni+1 split=1",
         "tlsrec=sni+1 split=sni+3",
@@ -109,7 +190,22 @@ pub fn proxy_profiles(_region: Region) -> Vec<&'static str> {
         "tlsrec=sni+1",
         "split=2",
         "split=1 delay=50",
-    ]
+    ];
+    let lists: &[&[&str]] = match region {
+        Region::Turkey => &[TURKEY, COMMON],
+        Region::Russia => &[RUSSIA, COMMON],
+        Region::Iran => &[IRAN, COMMON],
+        Region::Pakistan | Region::Egypt => &[STRICT, COMMON],
+        Region::Vietnam => &[VIETNAM, COMMON],
+        Region::Auto | Region::Other => &[COMMON],
+    };
+    let mut out: Vec<&'static str> = Vec::new();
+    for profile in lists.iter().flat_map(|list| list.iter()) {
+        if !out.contains(profile) {
+            out.push(profile);
+        }
+    }
+    out
 }
 
 pub fn ordered(mut profiles: Vec<&'static str>, preferred: Option<&str>) -> Vec<String> {
@@ -222,9 +318,21 @@ mod tests {
 
     #[test]
     fn russia_profiles_block_quic() {
-        for profile in goodbyedpi_profiles(Region::Russia).iter().take(4) {
-            assert!(profile.contains("-q") || *profile == "-9", "{profile}");
+        for profile in goodbyedpi_profiles(Region::Russia).iter().take(7) {
+            assert!(profile.contains("-q") || profile.starts_with("-9"), "{profile}");
         }
+    }
+
+    #[test]
+    fn fake_tls_hex_is_valid_client_hello() {
+        let profile = goodbyedpi_profiles(Region::Russia)[0];
+        let hex = profile.split("--fake-from-hex ").nth(1).unwrap().split_whitespace().next().unwrap();
+        let bytes: Vec<u8> = (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+            .collect();
+        let sni = crate::engine::proxy::tls::sni_offset(&bytes).unwrap();
+        assert_eq!(&bytes[sni..sni + 14], b"www.google.com");
     }
 
     #[test]
