@@ -43,15 +43,28 @@ pub fn sni_offset(data: &[u8]) -> Option<usize> {
 }
 
 pub fn split_record(data: &[u8], at: usize) -> Option<Vec<u8>> {
+    split_record_at(data, &[at])
+}
+
+pub fn split_record_at(data: &[u8], points: &[usize]) -> Option<Vec<u8>> {
     let end = record_len(data)?;
-    if end > data.len() || at <= HEADER || at >= end {
+    if end > data.len() {
         return None;
     }
-    let mut out = Vec::with_capacity(data.len() + HEADER);
-    for part in [&data[HEADER..at], &data[at..end]] {
+    let mut cuts: Vec<usize> = points.iter().copied().filter(|&p| p > HEADER && p < end).collect();
+    cuts.sort_unstable();
+    cuts.dedup();
+    if cuts.is_empty() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(data.len() + cuts.len() * HEADER);
+    let mut start = HEADER;
+    for cut in cuts.into_iter().chain(std::iter::once(end)) {
+        let part = &data[start..cut];
         out.extend_from_slice(&[HANDSHAKE, data[1], data[2]]);
         out.extend_from_slice(&(part.len() as u16).to_be_bytes());
         out.extend_from_slice(part);
+        start = cut;
     }
     out.extend_from_slice(&data[end..]);
     Some(out)
@@ -129,5 +142,24 @@ mod tests {
         let hello = client_hello("discord.com");
         assert!(split_record(&hello, 3).is_none());
         assert!(split_record(&hello, hello.len()).is_none());
+    }
+
+    #[test]
+    fn splits_record_into_three() {
+        let hello = client_hello("discord.com");
+        let sni = sni_offset(&hello).unwrap();
+        let out = split_record_at(&hello, &[sni + 1, sni + 4]).unwrap();
+        assert_eq!(out.len(), hello.len() + HEADER * 2);
+
+        let r1 = record_len(&out).unwrap();
+        let r2 = record_len(&out[r1..]).unwrap();
+        let r3 = record_len(&out[r1 + r2..]).unwrap();
+        assert_eq!(r1 + r2 + r3, out.len());
+
+        let mut joined = Vec::new();
+        joined.extend_from_slice(&out[HEADER..r1]);
+        joined.extend_from_slice(&out[r1 + HEADER..r1 + r2]);
+        joined.extend_from_slice(&out[r1 + r2 + HEADER..]);
+        assert_eq!(joined, hello[HEADER..]);
     }
 }
