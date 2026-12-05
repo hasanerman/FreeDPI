@@ -13,6 +13,8 @@ pub struct Settings {
     pub targets: Vec<String>,
     pub custom: Vec<String>,
     pub selective: bool,
+    pub custom_doh: String,
+    pub windows_dns: String,
     pub autostart: bool,
     pub language: String,
     pub profile: Option<String>,
@@ -30,6 +32,10 @@ pub struct Preferences {
     pub custom: Vec<String>,
     #[serde(default)]
     pub selective: bool,
+    #[serde(default)]
+    pub custom_doh: String,
+    #[serde(default)]
+    pub windows_dns: String,
 }
 
 impl Default for Settings {
@@ -39,6 +45,8 @@ impl Default for Settings {
             targets: vec!["discord".into()],
             custom: Vec::new(),
             selective: false,
+            custom_doh: String::new(),
+            windows_dns: "yandex".into(),
             autostart: false,
             language: String::new(),
             profile: None,
@@ -73,6 +81,8 @@ impl Settings {
         }
         self.region = prefs.region;
         self.selective = prefs.selective;
+        self.custom_doh = normalize_doh_url(&prefs.custom_doh);
+        self.windows_dns = normalize_windows_dns(&prefs.windows_dns);
         self.targets = prefs
             .targets
             .into_iter()
@@ -115,6 +125,27 @@ impl Settings {
     }
 }
 
+pub fn normalize_doh_url(input: &str) -> String {
+    let trimmed = input.trim();
+    if trimmed.is_empty() || trimmed.len() > 256 || trimmed.bytes().any(|b| b <= 0x20 || b == 0x7f) {
+        return String::new();
+    }
+    match reqwest::Url::parse(trimmed) {
+        Ok(url) if url.scheme() == "https" && url.host_str().is_some() => trimmed.to_string(),
+        _ => String::new(),
+    }
+}
+
+pub fn normalize_windows_dns(input: &str) -> String {
+    match input.trim().to_ascii_lowercase().as_str() {
+        "cloudflare" => "cloudflare".into(),
+        "quad9" => "quad9".into(),
+        "adguard" => "adguard".into(),
+        "system" => "system".into(),
+        _ => "yandex".into(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,11 +170,17 @@ mod tests {
             targets: vec!["discord".into(), "unknown".into()],
             custom: vec!["Example.com".into(), "example.com/path".into(), "not a domain".into()],
             selective: true,
+            custom_doh: " https://dns.quad9.net/dns-query ".into(),
+            windows_dns: "cloudflare".into(),
         });
         assert!(settings.selective);
         assert_eq!(settings.targets, vec!["discord"]);
         assert_eq!(settings.custom, vec!["example.com"]);
+        assert_eq!(settings.custom_doh, "https://dns.quad9.net/dns-query");
+        assert_eq!(settings.windows_dns, "cloudflare");
         assert_eq!(settings.profile, None);
+        assert_eq!(normalize_doh_url("http://1.1.1.1/dns-query"), "");
+        assert_eq!(normalize_windows_dns("invalid"), "yandex");
     }
 
     #[test]
