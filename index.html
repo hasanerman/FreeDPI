@@ -183,6 +183,21 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
                 </button>
               </form>
+              <div id="win-dns-box" hidden>
+                <h3 id="lbl-win-dns"></h3>
+                <p class="hint" id="lbl-win-dns-hint"></p>
+                <div class="options" id="win-dns"></div>
+              </div>
+              <div id="doh-box" hidden>
+                <h3 id="lbl-doh"></h3>
+                <p class="hint" id="lbl-doh-hint"></p>
+                <form class="add" id="doh-form" autocomplete="off">
+                  <input id="doh-input" type="text" spellcheck="false" />
+                  <button class="add-btn" id="btn-doh" type="submit">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  </button>
+                </form>
+              </div>
               <h3 id="lbl-help"></h3>
               <p class="hint" id="lbl-help-hint"></p>
               <div class="tools">
