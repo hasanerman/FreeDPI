@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.3
+
+- Updates now download while FreeDPI is still connected, show download progress, and keep the retry banner if downloading fails.
+- macOS and Linux now clean up the system proxy on termination signals and panics, and README explains how to reset it after a force-kill.
+- macOS and Linux DNS-over-HTTPS now uses RFC 8484 wire format with Cloudflare, Google, Quad9, and AdGuard, remembers the last working resolver, and warns in diagnostics if all DoH servers fail.
+- Plain HTTP requests on macOS and Linux now go through DPI desync, and the local proxy enforces a 5-minute idle timeout and a 512-connection limit.
+- Linux now highlights the manual proxy address when no supported desktop proxy setting is available.
+- Fixed a connect/disconnect race condition, Russia QUIC-blocking profiles on Windows, dark-mode Connected badge contrast, Debug button wrapping in Russian/Turkish, Windows crash recovery, and per-process temp files.
+- Added Russian to the Windows installer and a CI version-parity check.
+
 ## 1.0.2
 
 - Other apps can hand a blocked site to FreeDPI with `--add-site <domain>`: the site is added to your list and FreeDPI connects, or reconnects if it was already on. kestrel uses this for its "Open in FreeDPI" button.
