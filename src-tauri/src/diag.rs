@@ -11,7 +11,15 @@ use crate::network;
 
 const STEP_TIMEOUT: Duration = Duration::from_secs(6);
 const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
-const BLOCK_PAGES: &[Ipv4Addr] = &[Ipv4Addr::new(195, 175, 254, 2)];
+// known turkey iran and sinkhole block ips
+const BLOCK_PAGES: &[Ipv4Addr] = &[
+    Ipv4Addr::new(195, 175, 254, 2),
+    Ipv4Addr::new(195, 175, 254, 3),
+    Ipv4Addr::new(10, 10, 34, 34),
+    Ipv4Addr::new(10, 10, 34, 35),
+    Ipv4Addr::new(10, 10, 34, 36),
+    Ipv4Addr::new(146, 112, 61, 106),
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -45,6 +53,8 @@ pub struct Context {
     pub urls: Vec<String>,
     pub proxy_port: Option<u16>,
     pub connected: bool,
+    pub custom_doh: String,
+    pub windows_dns: String,
     pub summary: Vec<String>,
     pub history: Vec<String>,
 }
@@ -248,9 +258,20 @@ fn dns_query(name: &str) -> Vec<u8> {
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-async fn redirect_resolver_ok() -> Option<u128> {
+fn windows_dns_target(choice: &str) -> Option<&'static str> {
+    match choice {
+        "cloudflare" => Some("1.1.1.1:53"),
+        "quad9" => Some("9.9.9.9:53"),
+        "adguard" => Some("94.140.14.140:53"),
+        "system" => None,
+        _ => Some("77.88.8.8:1253"),
+    }
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+async fn redirect_resolver_ok(target: &str) -> Option<u128> {
     let socket = tokio::net::UdpSocket::bind("0.0.0.0:0").await.ok()?;
-    socket.connect("77.88.8.8:1253").await.ok()?;
+    socket.connect(target).await.ok()?;
     let start = Instant::now();
     socket.send(&dns_query("discord.com")).await.ok()?;
     let mut buffer = [0u8; 512];
@@ -274,9 +295,12 @@ async fn system_lookup(host: &str) -> Result<(Vec<IpAddr>, u128), String> {
     }
 }
 
-async fn dns_section(hosts: &[String]) -> Section {
+async fn dns_section(hosts: &[String], custom_doh: &str, windows_dns: &str) -> Section {
     let mut items = Vec::new();
     let resolver = Resolver::new();
+    resolver.set_custom(custom_doh);
+    #[cfg(not(windows))]
+    let _ = windows_dns;
     for host in hosts {
         let system = system_lookup(host).await;
         let secure = timeout(STEP_TIMEOUT, resolver.lookup_secure(host)).await.ok().flatten();
@@ -328,9 +352,12 @@ async fn dns_section(hosts: &[String]) -> Section {
         ));
     }
     #[cfg(windows)]
-    match redirect_resolver_ok().await {
-        Some(time) => items.push(item(Level::Ok, format!("FreeDPI DNS server 77.88.8.8:1253 answers ({time} ms)"), None)),
-        None => items.push(item(Level::Warn, "FreeDPI DNS server 77.88.8.8:1253 does not answer", Some("dns_redirect_fail"))),
+    match windows_dns_target(windows_dns) {
+        Some(target) => match redirect_resolver_ok(target).await {
+            Some(time) => items.push(item(Level::Ok, format!("FreeDPI DNS server {target} answers ({time} ms)"), None)),
+            None => items.push(item(Level::Warn, format!("FreeDPI DNS server {target} does not answer"), Some("dns_redirect_fail"))),
+        },
+        None => items.push(item(Level::Info, "Windows DNS redirect is off (using system DNS)", None)),
     }
     Section { id: "dns", items }
 }
@@ -595,7 +622,11 @@ fn render(sections: &[Section]) -> String {
 pub async fn run(ctx: Context) -> Report {
     let names = hosts(&ctx.urls);
     let network = network_section(&ctx);
-    let (dns, sites, engine) = tokio::join!(dns_section(&names), sites_section(&ctx), engine_section(&ctx));
+    let (dns, sites, engine) = tokio::join!(
+        dns_section(&names, &ctx.custom_doh, &ctx.windows_dns),
+        sites_section(&ctx),
+        engine_section(&ctx)
+    );
     let sections = vec![network, dns, sites, engine, history_section(&ctx)];
     let text = render(&sections);
     Report { sections, text }
@@ -614,6 +645,8 @@ mod tests {
     fn detects_bogon_answers() {
         assert!(bogon(&"0.0.0.0".parse().unwrap()));
         assert!(bogon(&"195.175.254.2".parse().unwrap()));
+        assert!(bogon(&"10.10.34.34".parse().unwrap()));
+        assert!(bogon(&"146.112.61.106".parse().unwrap()));
         assert!(!bogon(&"162.159.135.232".parse().unwrap()));
     }
 
