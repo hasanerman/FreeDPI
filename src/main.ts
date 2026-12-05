@@ -1,8 +1,9 @@
 import { createBackend } from "./api";
 import { format, languages, resolveLanguage, strings } from "./i18n";
-import type { Backend, DiagReport, Language, Preferences, Region, Settings, Snapshot, Status, UpdateInfo } from "./types";
+import type { Backend, DiagReport, Language, Preferences, Region, Settings, Snapshot, Status, UpdateInfo, WindowsDns } from "./types";
 
-const REGIONS: Region[] = ["auto", "turkey", "russia", "other"];
+const REGIONS: Region[] = ["auto", "turkey", "russia", "iran", "pakistan", "egypt", "vietnam", "other"];
+const WINDOWS_DNS: WindowsDns[] = ["yandex", "cloudflare", "quad9", "adguard", "system"];
 const THEMES = ["system", "light", "dark"] as const;
 type Theme = (typeof THEMES)[number];
 const THEME_KEY = "freedpi-theme";
@@ -48,6 +49,16 @@ const ui = {
   addForm: byId<HTMLFormElement>("add-form"),
   addInput: byId<HTMLInputElement>("add-input"),
   addButton: byId<HTMLButtonElement>("btn-add"),
+  winDnsBox: byId("win-dns-box"),
+  winDnsTitle: byId("lbl-win-dns"),
+  winDnsHint: byId("lbl-win-dns-hint"),
+  winDns: byId("win-dns"),
+  dohBox: byId("doh-box"),
+  dohTitle: byId("lbl-doh"),
+  dohHint: byId("lbl-doh-hint"),
+  dohForm: byId<HTMLFormElement>("doh-form"),
+  dohInput: byId<HTMLInputElement>("doh-input"),
+  dohButton: byId<HTMLButtonElement>("btn-doh"),
   version: byId("version"),
   quit: byId<HTMLButtonElement>("btn-quit"),
   update: byId("update"),
@@ -302,11 +313,12 @@ function choices<T extends string>(
   items: { id: T; label: string }[],
   active: T,
   select: (id: T) => void,
+  collapse = true,
 ) {
   container.replaceChildren(
     ...items.map((item) =>
       option(item.label, item.id === active, "radio", () => {
-        closeAccordions();
+        if (collapse) closeAccordions();
         if (item.id !== active) select(item.id);
       }),
     ),
@@ -398,6 +410,24 @@ function renderSettings() {
   ui.addInput.placeholder = s.addPlaceholder;
   ui.addButton.title = s.addSite;
   ui.addButton.setAttribute("aria-label", s.addSite);
+  const isWindows = snapshot.platform === "windows";
+  ui.winDnsBox.hidden = !isWindows;
+  ui.dohBox.hidden = isWindows;
+  ui.winDnsTitle.textContent = s.windowsDns;
+  ui.winDnsHint.textContent = s.windowsDnsHint;
+  choices(
+    ui.winDns,
+    WINDOWS_DNS.map((id) => ({ id, label: s.windowsDnsOptions[id] })),
+    settings.windowsDns || "yandex",
+    (windowsDns) => void save({ windowsDns }),
+    false,
+  );
+  ui.dohTitle.textContent = s.customDoh;
+  ui.dohHint.textContent = s.customDohHint;
+  ui.dohInput.placeholder = s.customDohPlaceholder;
+  if (document.activeElement !== ui.dohInput) ui.dohInput.value = settings.customDoh ?? "";
+  ui.dohButton.title = s.customDohSave;
+  ui.dohButton.setAttribute("aria-label", s.customDohSave);
   ui.version.textContent = `FreeDPI ${snapshot.version}`;
   ui.source.title = s.source;
   ui.quit.textContent = s.quit;
@@ -445,6 +475,8 @@ async function save(change: Partial<Preferences>) {
     targets: settings.targets,
     custom: settings.custom,
     selective: settings.selective,
+    customDoh: settings.customDoh ?? "",
+    windowsDns: settings.windowsDns ?? "yandex",
     ...change,
   };
   settings = await backend.savePreferences(preferences);
@@ -482,11 +514,26 @@ function normalizeDomain(input: string): string | null {
   return DOMAIN.test(host) && host.length <= 253 ? host : null;
 }
 
+function normalizeDohUrl(input: string): string | null {
+  const trimmed = input.trim();
+  if (trimmed === "") return "";
+  if (trimmed.length > 256 || /\s/.test(trimmed)) return null;
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === "https:" && url.hostname ? trimmed : null;
+  } catch {
+    return null;
+  }
+}
+
 function openSheet(open: boolean) {
   ui.sheet.classList.toggle("open", open);
   ui.sheet.setAttribute("aria-hidden", String(!open));
   ui.sheet.inert = !open;
-  if (!open) ui.addInput.classList.remove("invalid");
+  if (!open) {
+    ui.addInput.classList.remove("invalid");
+    ui.dohInput.classList.remove("invalid");
+  }
 }
 
 function bind() {
@@ -612,6 +659,19 @@ function bind() {
     if (!settings.custom.includes(domain)) void save({ custom: [...settings.custom, domain] });
   });
   ui.addInput.addEventListener("input", () => ui.addInput.classList.remove("invalid"));
+  ui.dohForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const url = normalizeDohUrl(ui.dohInput.value);
+    if (url === null) {
+      ui.dohInput.classList.add("invalid");
+      ui.dohInput.title = text().customDohInvalid;
+      return;
+    }
+    ui.dohInput.classList.remove("invalid");
+    ui.dohInput.blur();
+    void save({ customDoh: url });
+  });
+  ui.dohInput.addEventListener("input", () => ui.dohInput.classList.remove("invalid"));
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") openSheet(false);
