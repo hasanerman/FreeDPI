@@ -38,6 +38,17 @@ jobs:
 
       - run: npm ci
 
+      - if: runner.os == 'Linux'
+        run: |
+          node -e '
+            const fs = require("fs")
+            const pkg = require("./package.json").version
+            const conf = require("./src-tauri/tauri.conf.json").version
+            const cargo = fs.readFileSync("src-tauri/Cargo.toml", "utf8").match(/^version = "(.+)"/m)[1]
+            console.log({ pkg, conf, cargo })
+            if (pkg !== conf || pkg !== cargo) process.exit(1)
+          '
+
       - run: npm run build
 
       - run: cargo test --manifest-path src-tauri/Cargo.toml
