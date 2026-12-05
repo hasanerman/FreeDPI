@@ -39,6 +39,9 @@ function tauriBackend(): Backend {
     onUpdate: (handler) => {
       void listen<UpdateInfo>("update", (event) => handler(event.payload));
     },
+    onUpdateProgress: (handler) => {
+      void listen<number>("update-progress", (event) => handler(event.payload));
+    },
   };
 }
 
