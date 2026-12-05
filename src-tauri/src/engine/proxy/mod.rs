@@ -1,6 +1,6 @@
 mod desync;
 mod dns;
-mod tls;
+pub(crate) mod tls;
 
 use std::io;
 use std::net::SocketAddr;
