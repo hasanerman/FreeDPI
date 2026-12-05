@@ -46,7 +46,8 @@ impl Engine {
         Ok(())
     }
 
-    pub async fn start(&self, profile: &str, only: Option<&[String]>) -> Result<Running, EngineError> {
+    pub async fn start(&self, profile: &str, only: Option<&[String]>, _windows_dns: &str, custom_doh: &str) -> Result<Running, EngineError> {
+        self.resolver.set_custom(custom_doh);
         let method = Method::parse(profile).ok_or_else(|| EngineError::Failed(format!("invalid profile: {profile}")))?;
         let server = Server::start(method, self.resolver.clone(), only.map(|d| Arc::new(d.to_vec())))
             .await
