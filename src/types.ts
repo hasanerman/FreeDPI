@@ -12,6 +12,7 @@ export interface Status {
   error: string | null;
   since?: number | null;
   port?: number | null;
+  manualProxy?: boolean;
 }
 
 export interface Settings {
@@ -98,4 +99,5 @@ export interface Backend {
   reportIssue(): Promise<void>;
   diagnostics(): Promise<string>;
   onUpdate(handler: (update: UpdateInfo) => void): void;
+  onUpdateProgress(handler: (percent: number) => void): void;
 }
