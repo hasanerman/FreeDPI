@@ -3,12 +3,21 @@ import type { Backend, DiagReport, Phase, Settings, Status } from "../types";
 
 const PROFILES = ["-5 --wrong-seq --reverse-frag", "-5 --set-ttl 5", "-5", "--set-ttl 3", "-9"];
 
-function initialStatus(phase: string | null): Status {
+function initialStatus(phase: string | null, manualProxy = false): Status {
   switch (phase as Phase | null) {
     case "connecting":
       return { phase: "connecting", step: 2, total: PROFILES.length, profile: null, error: null };
     case "on":
-      return { phase: "on", step: 1, total: PROFILES.length, profile: PROFILES[0], error: null, since: Date.now() - 3725000, port: 18080 };
+      return {
+        phase: "on",
+        step: 1,
+        total: PROFILES.length,
+        profile: PROFILES[0],
+        error: null,
+        since: Date.now() - 3725000,
+        port: 18080,
+        manualProxy,
+      };
     case "error":
       return { phase: "error", step: 0, total: 0, profile: null, error: "no_profile" };
     default:
@@ -19,7 +28,8 @@ function initialStatus(phase: string | null): Status {
 export function mockBackend(): Backend {
   const params = new URLSearchParams(location.search);
   const fail = params.get("fail") !== null;
-  let status = initialStatus(params.get("phase"));
+  const manualProxy = params.get("manual") !== null;
+  let status = initialStatus(params.get("phase"), manualProxy);
   let settings: Settings = {
     region: "auto",
     targets: ["discord"],
@@ -85,6 +95,7 @@ export function mockBackend(): Backend {
   };
   const statusHandlers: ((status: Status) => void)[] = [];
   const settingsHandlers: ((settings: Settings) => void)[] = [];
+  const progressHandlers: ((percent: number) => void)[] = [];
   let timer: number | undefined;
 
   const emit = (next: Status) => {
@@ -100,7 +111,8 @@ export function mockBackend(): Backend {
   return {
     async init(language) {
       if (!settings.language) {
-        settings.language = language.toLowerCase().startsWith("tr") ? "tr" : "en";
+        const lower = language.toLowerCase();
+        settings.language = lower.startsWith("tr") ? "tr" : lower.startsWith("ru") ? "ru" : "en";
       }
       return {
         status,
@@ -186,9 +198,19 @@ export function mockBackend(): Backend {
       settingsHandlers.push(handler);
     },
     async installUpdate() {
-      await new Promise((resolve) => window.setTimeout(resolve, 1500));
+      for (const percent of [25, 60, 90]) {
+        await new Promise((resolve) => window.setTimeout(resolve, 350));
+        progressHandlers.forEach((handler) => handler(percent));
+      }
+      if (params.get("update") === "fail" || fail) {
+        throw new Error("download failed");
+      }
+      progressHandlers.forEach((handler) => handler(100));
     },
     onUpdate() {},
+    onUpdateProgress(handler) {
+      progressHandlers.push(handler);
+    },
     async openDiscord() {},
     async reportIssue() {
       window.open("https://github.com/hasanerman/FreeDPI/issues/new", "_blank");
