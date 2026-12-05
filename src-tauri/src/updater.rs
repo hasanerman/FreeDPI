@@ -69,18 +69,53 @@ pub fn available(app: &AppHandle) -> Option<Available> {
     guard.as_ref().map(info)
 }
 
+fn restore(app: &AppHandle, update: Update) {
+    if let Some(pending) = app.try_state::<Pending>() {
+        *pending.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(update);
+    }
+}
+
 pub async fn install(app: AppHandle) -> Result<(), String> {
     let update = app
         .try_state::<Pending>()
         .and_then(|p| p.0.lock().unwrap_or_else(|e| e.into_inner()).take())
         .ok_or("no update available")?;
+
+    // download before disconnect
+    let mut downloaded: u64 = 0;
+    let mut last_percent: Option<u8> = None;
+    let bytes = match update
+        .download(
+            |chunk, total| {
+                downloaded = downloaded.saturating_add(chunk as u64);
+                if let Some(total) = total.filter(|&t| t > 0) {
+                    let percent = ((downloaded.saturating_mul(100)) / total).min(100) as u8;
+                    if last_percent != Some(percent) {
+                        last_percent = Some(percent);
+                        let _ = app.emit("update-progress", percent);
+                    }
+                }
+            },
+            || {
+                let _ = app.emit("update-progress", 100u8);
+            },
+        )
+        .await
+    {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            restore(&app, update);
+            return Err(error.to_string());
+        }
+    };
+
     if let Some(controller) = app.try_state::<Arc<Controller>>() {
         controller.disconnect().await;
     }
     let _ = tokio::task::spawn_blocking(crate::engine::Engine::unload).await;
-    update
-        .download_and_install(|_, _| {}, || {})
-        .await
-        .map_err(|e| e.to_string())?;
+    if let Err(error) = update.install(bytes) {
+        restore(&app, update);
+        return Err(error.to_string());
+    }
     app.restart();
 }
