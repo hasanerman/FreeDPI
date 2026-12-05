@@ -68,7 +68,7 @@ mod platform {
             .replace("{exe}", &escape(&exe.to_string_lossy()))
             .replace("{args}", super::TRAY_ARG);
 
-        let path = std::env::temp_dir().join("freedpi-task.xml");
+        let path = std::env::temp_dir().join(format!("freedpi-task-{}.xml", std::process::id()));
         let mut bytes = vec![0xFF, 0xFE];
         for unit in xml.encode_utf16() {
             bytes.extend_from_slice(&unit.to_le_bytes());
