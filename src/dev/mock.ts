@@ -35,6 +35,8 @@ export function mockBackend(): Backend {
     targets: ["discord"],
     custom: [],
     selective: false,
+    customDoh: "",
+    windowsDns: "yandex",
     autostart: false,
     language: params.get("lang") ?? "",
     profile: null,
