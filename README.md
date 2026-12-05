@@ -64,7 +64,7 @@ You press one button. FreeDPI tries its built-in settings one by one, checks tha
 | **macOS** | macOS 11 Big Sur or later, Apple Silicon and Intel |
 | **Linux** | 64-bit Debian, Ubuntu, Kali and other distributions (.deb or AppImage) |
 | **Sites** | Every site. Discord, YouTube, Roblox and Wattpad are built-in test sites, and you can add your own |
-| **Regions** | Auto, Türkiye, Russia, Other |
+| **Regions** | Auto, Türkiye, Russia, Iran, Pakistan, Egypt, Vietnam, Other |
 | **Languages** | English, Türkçe, Русский |
 
 FreeDPI has been tested on Turkish providers, including Superonline. Other providers and countries are supported through the general setting list. If FreeDPI does not work on your network, please [open an issue](../../issues) and mention your country and provider.
@@ -176,7 +176,7 @@ The full source code is in this repository, and the bundled third-party binaries
 | --- | --- | --- |
 | Engine | [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) with the WinDivert driver | Built-in engine written in Rust |
 | Scope | All apps, transparently | Apps that use the system proxy, including browsers and Discord |
-| DNS | Redirected to a resolver on a non-standard port | DNS over HTTPS through Cloudflare and Google |
+| DNS | Selectable resolver (Yandex, Cloudflare, Quad9, AdGuard or System DNS) | DNS over HTTPS (Cloudflare, Google, Quad9, AdGuard or custom) |
 | Permissions | Administrator, once at launch | macOS: your password, once, to set the system proxy. Linux: none |
 
 The macOS engine runs a local proxy on `127.0.0.1:18080`. It splits the first TLS packet (the ClientHello) into several TCP segments or TLS records, so the site name never appears in one piece, and it can send the first segment out of order. The same engine is covered by tests on both platforms in CI.
@@ -186,7 +186,7 @@ The macOS engine runs a local proxy on `127.0.0.1:18080`. It splits the first TL
 FreeDPI has no accounts, analytics or telemetry. It only connects to:
 
 - the sites you selected, to check that they open and to measure ping,
-- a DNS resolver to look up site addresses: on Windows, Yandex DNS (`77.88.8.8`) on a non-standard port; on macOS and Linux, Cloudflare and Google DNS over HTTPS,
+- a DNS resolver to look up site addresses: on Windows, Yandex DNS (`77.88.8.8:1253`) by default or your chosen resolver under Settings > Advanced; on macOS and Linux, Cloudflare, Google, Quad9, AdGuard or your custom DNS over HTTPS server,
 - GitHub, to check for new versions.
 
 FreeDPI is not a VPN. It does not hide your IP address or encrypt your traffic beyond what the sites themselves already do. Your provider can still see which servers you connect to; FreeDPI only stops its filter from blocking them. On Windows, DNS lookups are sent to the resolver unencrypted.
