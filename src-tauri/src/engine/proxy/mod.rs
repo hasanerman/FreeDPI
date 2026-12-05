@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::Semaphore;
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
@@ -18,8 +19,10 @@ pub use dns::Resolver;
 pub const PREFERRED_PORT: u16 = 18080;
 const HEAD_LIMIT: usize = 16 * 1024;
 const HELLO_LIMIT: usize = 64 * 1024;
+const MAX_CONNECTIONS: usize = 512;
 const IO_TIMEOUT: Duration = Duration::from_secs(10);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(7);
+const IDLE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 
 pub struct Server {
     port: u16,
@@ -34,18 +37,26 @@ impl Server {
         };
         let port = listener.local_addr()?.port();
         let method = Arc::new(method);
+        let limit = Arc::new(Semaphore::new(MAX_CONNECTIONS));
         let task = tokio::spawn(async move {
             loop {
+                let Ok(permit) = limit.clone().acquire_owned().await else {
+                    break;
+                };
                 match listener.accept().await {
                     Ok((client, _)) => {
                         let method = method.clone();
                         let resolver = resolver.clone();
                         let only = only.clone();
                         tokio::spawn(async move {
+                            let _permit = permit;
                             let _ = serve(client, &method, &resolver, only.as_deref().map(Vec::as_slice)).await;
                         });
                     }
-                    Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+                    Err(_) => {
+                        drop(permit);
+                        tokio::time::sleep(Duration::from_millis(50)).await;
+                    }
                 }
             }
         });
@@ -92,13 +103,60 @@ async fn serve(mut client: TcpStream, method: &Method, resolver: &Resolver, only
             } else {
                 upstream.write_all(&hello).await?;
             }
-            tokio::io::copy_bidirectional(&mut client, &mut upstream).await?;
+            relay(&mut client, &mut upstream, IDLE_TIMEOUT).await?;
         }
         Request::Forward { host, port, head } => {
             let mut upstream = connect(resolver, &host, port).await?;
-            upstream.write_all(&head).await?;
-            upstream.write_all(&body).await?;
-            tokio::io::copy_bidirectional(&mut client, &mut upstream).await?;
+            let bypass = only.is_none_or(|domains| crate::catalog::covers(domains, &host));
+            if bypass && !head.is_empty() {
+                method.send(&mut upstream, &head).await?;
+            } else {
+                upstream.write_all(&head).await?;
+            }
+            if !body.is_empty() {
+                upstream.write_all(&body).await?;
+            }
+            relay(&mut client, &mut upstream, IDLE_TIMEOUT).await?;
+        }
+    }
+    Ok(())
+}
+
+async fn relay(client: &mut TcpStream, upstream: &mut TcpStream, idle: Duration) -> io::Result<()> {
+    // drop idle connections
+    let mut c2u = [0u8; 16 * 1024];
+    let mut u2c = [0u8; 16 * 1024];
+    let mut client_done = false;
+    let mut upstream_done = false;
+    while !(client_done && upstream_done) {
+        let step = timeout(idle, async {
+            tokio::select! {
+                res = client.read(&mut c2u), if !client_done => Ok::<_, io::Error>((true, res?)),
+                res = upstream.read(&mut u2c), if !upstream_done => Ok((false, res?)),
+            }
+        })
+        .await;
+        match step {
+            Err(_) => return Ok(()),
+            Ok(Err(e)) => return Err(e),
+            Ok(Ok((true, 0))) => {
+                client_done = true;
+                let _ = upstream.shutdown().await;
+            }
+            Ok(Ok((false, 0))) => {
+                upstream_done = true;
+                let _ = client.shutdown().await;
+            }
+            Ok(Ok((true, n))) => {
+                timeout(idle, upstream.write_all(&c2u[..n]))
+                    .await
+                    .map_err(|_| io::Error::from(io::ErrorKind::TimedOut))??;
+            }
+            Ok(Ok((false, n))) => {
+                timeout(idle, client.write_all(&u2c[..n]))
+                    .await
+                    .map_err(|_| io::Error::from(io::ErrorKind::TimedOut))??;
+            }
         }
     }
     Ok(())
@@ -286,6 +344,58 @@ mod tests {
         let received = server_side.await.unwrap();
         assert_eq!(received.len(), hello.len() + 5);
         assert_eq!(tls::record_len(&received), tls::sni_offset(&hello).map(|s| s + 1));
+    }
+
+    #[tokio::test]
+    async fn forwards_plain_http_through_desync() {
+        let upstream = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let upstream_port = upstream.local_addr().unwrap().port();
+
+        let server_side = tokio::spawn(async move {
+            let (mut socket, _) = upstream.accept().await.unwrap();
+            let mut received = Vec::new();
+            let mut chunk = [0u8; 1024];
+            while !received.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = socket.read(&mut chunk).await.unwrap();
+                assert!(n > 0);
+                received.extend_from_slice(&chunk[..n]);
+            }
+            socket
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+                .await
+                .unwrap();
+            received
+        });
+
+        let method = Method::parse("tlsrec=sni+1 split=sni+3").unwrap();
+        let server = Server::start(method, Arc::new(Resolver::new()), None).await.unwrap();
+        let mut client = TcpStream::connect(("127.0.0.1", server.port())).await.unwrap();
+        let req = format!("GET http://127.0.0.1:{upstream_port}/ping HTTP/1.1\r\nHost: 127.0.0.1:{upstream_port}\r\n\r\n");
+        client.write_all(req.as_bytes()).await.unwrap();
+
+        let mut reply = Vec::new();
+        client.read_to_end(&mut reply).await.unwrap();
+        assert!(reply.ends_with(b"ok"));
+
+        let received = server_side.await.unwrap();
+        let text = String::from_utf8(received).unwrap();
+        assert!(text.starts_with("GET /ping HTTP/1.1\r\n"));
+        assert!(text.contains(&format!("Host: 127.0.0.1:{upstream_port}\r\n")));
+    }
+
+    #[tokio::test]
+    async fn relay_closes_on_idle_timeout() {
+        let l1 = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let l2 = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let p1 = l1.local_addr().unwrap().port();
+        let p2 = l2.local_addr().unwrap().port();
+        let (a, b) = tokio::join!(TcpStream::connect(("127.0.0.1", p1)), TcpStream::connect(("127.0.0.1", p2)));
+        let (_s1, _s2) = tokio::join!(l1.accept(), l2.accept());
+        let (mut a, mut b) = (a.unwrap(), b.unwrap());
+        let started = std::time::Instant::now();
+        relay(&mut a, &mut b, Duration::from_millis(60)).await.unwrap();
+        assert!(started.elapsed() >= Duration::from_millis(50));
+        assert!(started.elapsed() < Duration::from_secs(2));
     }
 
     #[tokio::test]
