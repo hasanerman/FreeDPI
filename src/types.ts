@@ -1,6 +1,8 @@
 export type Phase = "off" | "connecting" | "on" | "stopping" | "error";
 
-export type Region = "auto" | "turkey" | "russia" | "other";
+export type Region = "auto" | "turkey" | "russia" | "iran" | "pakistan" | "egypt" | "vietnam" | "other";
+
+export type WindowsDns = "yandex" | "cloudflare" | "quad9" | "adguard" | "system";
 
 export type Language = "en" | "tr" | "ru";
 
@@ -20,6 +22,8 @@ export interface Settings {
   targets: string[];
   custom: string[];
   selective: boolean;
+  customDoh: string;
+  windowsDns: WindowsDns;
   autostart: boolean;
   language: string;
   profile: string | null;
@@ -52,6 +56,8 @@ export interface Preferences {
   targets: string[];
   custom: string[];
   selective: boolean;
+  customDoh: string;
+  windowsDns: WindowsDns;
 }
 
 export interface TargetInfo {
