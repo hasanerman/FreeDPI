@@ -26,6 +26,7 @@
   --off-text: #475569;
   --shadow: rgba(17, 19, 24, 0.05);
   --update-text: #0f7a37;
+  --on-text: #0f7a37;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   color-scheme: light;
 }
@@ -56,6 +57,7 @@
     --off-text: #b9c6dc;
     --shadow: rgba(0, 0, 0, 0.3);
     --update-text: #4ade80;
+    --on-text: #4ade80;
     color-scheme: dark;
   }
 }
@@ -85,6 +87,7 @@
   --off-text: #b9c6dc;
   --shadow: rgba(0, 0, 0, 0.3);
   --update-text: #4ade80;
+  --on-text: #4ade80;
   color-scheme: dark;
 }
 
@@ -400,7 +403,7 @@ body.ready .app {
 
 .app[data-phase="on"] .status {
   background: var(--green-soft);
-  color: var(--green-deep);
+  color: var(--on-text);
 }
 
 .app[data-phase="on"] .status::before {
@@ -435,6 +438,17 @@ body.ready .app {
   margin: 2px 0 0;
   color: var(--faint);
   font-size: 12px;
+}
+
+.profile.manual {
+  margin-top: 8px;
+  padding: 6px 12px;
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  border-radius: 10px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-weight: 500;
+  user-select: text;
 }
 
 @keyframes rise {
@@ -855,14 +869,15 @@ body.ready .app {
 
 .tools {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 4px;
 }
 
 .tool {
   flex: 1;
-  height: 34px;
-  padding: 0 10px;
+  min-height: 34px;
+  padding: 6px 10px;
   border: 1px solid var(--line-2);
   border-radius: 9px;
   background: var(--card);
