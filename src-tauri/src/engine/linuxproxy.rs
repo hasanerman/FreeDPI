@@ -14,37 +14,39 @@ fn run(program: &str, args: &[&str]) -> bool {
         .is_ok_and(|s| s.success())
 }
 
-fn gsettings(args: &[&str]) {
-    run("gsettings", args);
+fn gsettings(args: &[&str]) -> bool {
+    run("gsettings", args)
 }
 
-fn kde(group_key: &[(&str, &str)]) {
+fn kde(group_key: &[(&str, &str)]) -> bool {
     for tool in ["kwriteconfig6", "kwriteconfig5"] {
         let mut ok = true;
         for (key, value) in group_key {
             ok &= run(tool, &["--file", "kioslaverc", "--group", "Proxy Settings", "--key", key, value]);
         }
         if ok {
-            return;
+            return true;
         }
     }
+    false
 }
 
-pub fn enable(port: u16) -> Result<(), EngineError> {
+pub fn enable(port: u16) -> Result<bool, EngineError> {
     let port = port.to_string();
+    let mut gnome = true;
     for scheme in ["http", "https"] {
         let schema = format!("org.gnome.system.proxy.{scheme}");
-        gsettings(&["set", &schema, "host", HOST]);
-        gsettings(&["set", &schema, "port", &port]);
+        gnome &= gsettings(&["set", &schema, "host", HOST]);
+        gnome &= gsettings(&["set", &schema, "port", &port]);
     }
-    gsettings(&["set", "org.gnome.system.proxy", "mode", "manual"]);
+    gnome &= gsettings(&["set", "org.gnome.system.proxy", "mode", "manual"]);
     let url = format!("http://{HOST} {port}");
-    kde(&[("ProxyType", "1"), ("httpProxy", &url), ("httpsProxy", &url)]);
-    Ok(())
+    let kde_ok = kde(&[("ProxyType", "1"), ("httpProxy", &url), ("httpsProxy", &url)]);
+    Ok(gnome || kde_ok)
 }
 
 pub fn disable() -> Result<(), EngineError> {
-    gsettings(&["set", "org.gnome.system.proxy", "mode", "none"]);
-    kde(&[("ProxyType", "0")]);
+    let _ = gsettings(&["set", "org.gnome.system.proxy", "mode", "none"]);
+    let _ = kde(&[("ProxyType", "0")]);
     Ok(())
 }
