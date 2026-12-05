@@ -79,7 +79,7 @@ pub fn covers(domains: &[String], host: &str) -> bool {
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn goodbyedpi_profiles(region: Region) -> Vec<&'static str> {
     const TURKEY: &[&str] = &["-5 --wrong-seq --reverse-frag", "-5 --set-ttl 5", "-5", "--set-ttl 3", "-9"];
-    const RUSSIA: &[&str] = &["-9", "-5 --wrong-seq --reverse-frag", "-8", "-7"];
+    const RUSSIA: &[&str] = &["-9", "-5 --wrong-seq --reverse-frag -q", "-6 -q", "-7 -q"];
     const COMMON: &[&str] = &["-9", "-6", "-7", "-8", "-5", "-4", "-3", "-2", "-1"];
     let lists: &[&[&str]] = match region {
         Region::Turkey => &[TURKEY, COMMON],
@@ -218,6 +218,13 @@ mod tests {
         unique.dedup();
         assert_eq!(profiles.len(), unique.len());
         assert_eq!(profiles[0], "-5 --wrong-seq --reverse-frag");
+    }
+
+    #[test]
+    fn russia_profiles_block_quic() {
+        for profile in goodbyedpi_profiles(Region::Russia).iter().take(4) {
+            assert!(profile.contains("-q") || *profile == "-9", "{profile}");
+        }
     }
 
     #[test]
