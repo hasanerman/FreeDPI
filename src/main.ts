@@ -195,6 +195,8 @@ let status: Status;
 let settings: Settings;
 let update: UpdateInfo | null = null;
 let updating = false;
+let updateFailed = false;
+let updateProgress: number | null = null;
 let flashMessage = "";
 let flashTimer: number | undefined;
 
@@ -265,9 +267,13 @@ function renderStatus() {
 
   const proxied = snapshot.platform === "macos" || snapshot.platform === "linux";
   ui.discord.hidden = !(proxied && status.phase === "on" && settings.targets.includes("discord"));
-  const showProxy = snapshot.platform === "linux" && status.phase === "on" && !!status.port;
+  const showManualProxy = status.phase === "on" && !!status.port && !!status.manualProxy;
+  const showProxy = showManualProxy || (snapshot.platform === "linux" && status.phase === "on" && !!status.port);
   ui.proxy.hidden = !showProxy;
-  ui.proxy.textContent = showProxy ? format(s.proxyHint, { address: `127.0.0.1:${status.port}` }) : "";
+  ui.proxy.classList.toggle("manual", showManualProxy);
+  ui.proxy.textContent = showProxy
+    ? format(showManualProxy ? s.manualProxyHint : s.proxyHint, { address: `127.0.0.1:${status.port}` })
+    : "";
   ui.discord.textContent = s.openDiscord;
   ui.power.setAttribute("aria-busy", String(status.phase === "connecting" || status.phase === "stopping"));
 }
@@ -405,8 +411,12 @@ function renderUpdate() {
   const s = text();
   ui.update.hidden = update === null;
   if (!update) return;
-  ui.updateText.textContent = updating ? s.updating : format(s.update, { version: update.version });
-  ui.updateButton.textContent = s.updateAction;
+  ui.updateText.textContent = updating
+    ? updateProgress !== null
+      ? format(s.updatingPercent, { percent: updateProgress })
+      : s.updating
+    : format(s.update, { version: update.version });
+  ui.updateButton.textContent = updateFailed ? s.updateRetry : s.updateAction;
   ui.updateButton.hidden = updating;
   const notes = update.notes?.trim() ?? "";
   ui.updateNotes.textContent = notes;
@@ -448,12 +458,15 @@ async function changeLanguage(next: Language) {
 
 async function installUpdate() {
   updating = true;
+  updateFailed = false;
+  updateProgress = null;
   renderUpdate();
   try {
     await backend.installUpdate();
   } catch {
     updating = false;
-    update = null;
+    updateFailed = true;
+    updateProgress = null;
     renderUpdate();
     flash(text().updateError);
   }
@@ -636,7 +649,13 @@ async function boot() {
   if (settings.debug) logs = (await backend.getLogs()).slice(-LOG_LIMIT);
   backend.onUpdate((next) => {
     update = next;
+    updateFailed = false;
+    updateProgress = null;
     renderUpdate();
+  });
+  backend.onUpdateProgress((percent) => {
+    updateProgress = percent;
+    if (updating) renderUpdate();
   });
 
   bind();
