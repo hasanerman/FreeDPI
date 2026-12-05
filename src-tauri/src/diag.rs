@@ -279,11 +279,13 @@ async fn dns_section(hosts: &[String]) -> Section {
     let resolver = Resolver::new();
     for host in hosts {
         let system = system_lookup(host).await;
-        let secure = timeout(STEP_TIMEOUT, resolver.lookup(host)).await.ok().and_then(Result::ok);
+        let secure = timeout(STEP_TIMEOUT, resolver.lookup_secure(host)).await.ok().flatten();
         match system {
             Err(e) => items.push(item(Level::Fail, format!("{host}: system DNS failed ({e})"), Some("dns_failed"))),
             Ok((ips, time)) => {
-                let first = ips[0];
+                let Some(&first) = ips.first() else {
+                    continue;
+                };
                 if ips.iter().any(bogon) {
                     items.push(item(
                         Level::Fail,
@@ -297,7 +299,10 @@ async fn dns_section(hosts: &[String]) -> Section {
                     Some(secure) if !secure.is_empty() && secure.iter().all(|ip| !system_set.contains(ip)) => {
                         items.push(item(
                             Level::Warn,
-                            format!("{host}: system DNS {first} ({time} ms), secure DNS {}", secure[0]),
+                            format!(
+                                "{host}: system DNS {first} ({time} ms), secure DNS {}",
+                                secure.first().map_or(String::new(), |ip| ip.to_string())
+                            ),
                             Some("dns_mismatch"),
                         ));
                     }
@@ -314,6 +319,13 @@ async fn dns_section(hosts: &[String]) -> Section {
                 }
             }
         }
+    }
+    if Resolver::all_doh_failed() {
+        items.push(item(
+            Level::Warn,
+            "All secure DNS servers are unreachable; falling back to system DNS",
+            Some("doh_all_failed"),
+        ));
     }
     #[cfg(windows)]
     match redirect_resolver_ok().await {
@@ -372,7 +384,7 @@ async fn site(url: String, proxy: Option<u16>, connected: bool) -> Vec<Item> {
     let address = match system_lookup(&host).await {
         Ok((ips, time)) => {
             steps.push(format!("DNS {time} ms"));
-            Some(ips[0])
+            ips.first().copied()
         }
         Err(e) => {
             steps.push(format!("DNS failed ({e})"));
@@ -535,6 +547,7 @@ pub fn hint_text(code: &str) -> &'static str {
         "dns_bogon" => "Your provider's DNS returned a fake or empty address: DNS blocking.",
         "dns_mismatch" => "Your provider's DNS and secure DNS disagree. Normal for some CDNs, but it can also be DNS blocking.",
         "dns_redirect_fail" => "The DNS server FreeDPI uses on Windows cannot be reached.",
+        "doh_all_failed" => "All secure DNS servers were blocked or unreachable, so FreeDPI fell back to your provider's DNS.",
         "site_reset" => "The connection was reset: most likely DPI blocking.",
         "site_timeout" => "Timed out: packets are dropped or the site is slow.",
         "site_cert" => "Certificate error: something sits in between (antivirus or provider).",
@@ -615,7 +628,7 @@ mod tests {
     fn every_hint_has_text() {
         for code in [
             "no_internet", "ipv6_on", "vpn", "proxy_other", "not_connected", "dns_failed", "dns_bogon",
-            "dns_mismatch", "dns_redirect_fail", "site_reset", "site_timeout", "site_cert", "site_refused",
+            "dns_mismatch", "dns_redirect_fail", "doh_all_failed", "site_reset", "site_timeout", "site_cert", "site_refused",
             "site_closed", "site_dns", "site_error", "site_other", "dpi_confirmed", "both_fail", "engine_down",
             "windivert_missing", "kaspersky", "other_dpi", "sysproxy_missing", "sysproxy_manual",
         ] {
