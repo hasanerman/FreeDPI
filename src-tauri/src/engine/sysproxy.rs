@@ -17,7 +17,7 @@ fn set_session_proxy(value: Option<&str>) {
     }
 }
 
-pub fn enable(port: u16) -> Result<(), EngineError> {
+pub fn enable(port: u16) -> Result<bool, EngineError> {
     set_session_proxy(Some(&format!("http://127.0.0.1:{port}")));
     let port = port.to_string();
     let commands: Vec<Vec<String>> = services()
@@ -29,7 +29,7 @@ pub fn enable(port: u16) -> Result<(), EngineError> {
             ]
         })
         .collect();
-    apply(&commands)
+    apply(&commands).map(|()| true)
 }
 
 pub fn disable() -> Result<(), EngineError> {
