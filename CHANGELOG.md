@@ -2,6 +2,10 @@
 
 ## 1.0.5
 
+- Added a custom setting under Settings > Advanced, tried before the built-in settings: GoodbyeDPI flags on Windows, proxy options on macOS and Linux.
+- Added Test all settings to Debug: it tries every setting, shows which ones work and how fast, and moves the fastest to the front.
+- Added excluded sites on macOS and Linux: they always use your normal connection.
+- The local proxy on macOS and Linux now also accepts SOCKS5 on the same port.
 - Diagnostics on Windows now warn when Chrome, Edge, Brave, Opera, Yandex Browser or Firefox uses its own Secure DNS, which skips FreeDPI and can cause "Your connection is not private" errors.
 - Added a troubleshooting entry and website FAQ for certificate errors caused by browser Secure DNS.
 

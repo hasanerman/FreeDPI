@@ -1,5 +1,5 @@
 import pkg from "../../package.json";
-import type { Backend, DiagReport, Phase, Settings, Status } from "../types";
+import type { Backend, DiagReport, Phase, Settings, Status, TrialProgress } from "../types";
 
 const PROFILES = ["-5 --wrong-seq --reverse-frag", "-5 --set-ttl 5", "-5", "--set-ttl 3", "-9"];
 
@@ -26,6 +26,7 @@ function initialStatus(phase: string | null, manualProxy = false): Status {
 }
 
 export function mockBackend(): Backend {
+  const trialHandlers: ((progress: TrialProgress) => void)[] = [];
   const params = new URLSearchParams(location.search);
   const fail = params.get("fail") !== null;
   const manualProxy = params.get("manual") !== null;
@@ -37,6 +38,8 @@ export function mockBackend(): Backend {
     selective: false,
     customDoh: "",
     windowsDns: "yandex",
+    customProfile: "",
+    excluded: [],
     autostart: false,
     language: params.get("lang") ?? "",
     profile: null,
@@ -174,6 +177,21 @@ export function mockBackend(): Backend {
     },
     async ping() {
       return status.phase === "on" ? 30 + Math.round(Math.random() * 25) : null;
+    },
+    async testAll() {
+      if (status.phase !== "off" && status.phase !== "error") throw new Error("busy");
+      const total = 6;
+      const trials = [];
+      for (let step = 1; step <= total; step++) {
+        trialHandlers.forEach((handler) => handler({ step, total }));
+        await new Promise((resolve) => window.setTimeout(resolve, 350));
+        const ok = step % 3 !== 1;
+        trials.push({ number: step, custom: false, ok, ms: ok ? 600 + step * 90 : null });
+      }
+      return trials;
+    },
+    onTrial(handler) {
+      trialHandlers.push(handler);
     },
     async runDiagnostics() {
       await new Promise((resolve) => window.setTimeout(resolve, 1200));

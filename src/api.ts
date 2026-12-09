@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-import type { Backend, Settings, Status, UpdateInfo } from "./types";
+import type { Backend, Settings, Status, TrialProgress, UpdateInfo } from "./types";
 
 function tauriBackend(): Backend {
   return {
@@ -17,6 +17,10 @@ function tauriBackend(): Backend {
     setDebug: (enabled) => invoke("set_debug", { enabled }),
     ping: () => invoke("ping"),
     runDiagnostics: () => invoke("run_diagnostics"),
+    testAll: () => invoke("test_all"),
+    onTrial: (handler) => {
+      void listen<TrialProgress>("trial", (event) => handler(event.payload));
+    },
     getLogs: () => invoke("get_logs"),
     clearLogs: () => invoke("clear_logs"),
     saveReport: (text) => invoke("save_report", { text }),

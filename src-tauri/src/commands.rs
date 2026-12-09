@@ -152,3 +152,8 @@ pub async fn quit(app: AppHandle, controller: Ctl<'_>) -> Result<(), String> {
     app.exit(0);
     Ok(())
 }
+
+#[tauri::command]
+pub async fn test_all(controller: Ctl<'_>) -> Result<Vec<crate::controller::Trial>, String> {
+    controller.test_all().await
+}

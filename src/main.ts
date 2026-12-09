@@ -1,6 +1,6 @@
 import { createBackend } from "./api";
 import { format, languages, resolveLanguage, strings } from "./i18n";
-import type { Backend, DiagReport, Language, Preferences, Region, Settings, Snapshot, Status, UpdateInfo, WindowsDns } from "./types";
+import type { Backend, DiagReport, Language, Preferences, Region, Settings, Snapshot, Status, Trial, TrialProgress, UpdateInfo, WindowsDns } from "./types";
 
 const REGIONS: Region[] = ["auto", "turkey", "russia", "iran", "pakistan", "egypt", "vietnam", "other"];
 const WINDOWS_DNS: WindowsDns[] = ["yandex", "cloudflare", "quad9", "adguard", "system"];
@@ -90,6 +90,20 @@ const ui = {
   debugHint: byId("lbl-debug-hint"),
   debug: byId<HTMLInputElement>("chk-debug"),
   runDiag: byId<HTMLButtonElement>("btn-run-diag"),
+  testAll: byId<HTMLButtonElement>("btn-test-all"),
+  trials: byId("trials"),
+  profileTitle: byId("lbl-profile"),
+  profileHint: byId("lbl-profile-hint"),
+  profileForm: byId<HTMLFormElement>("profile-form"),
+  profileInput: byId<HTMLInputElement>("profile-input"),
+  profileButton: byId<HTMLButtonElement>("btn-profile"),
+  excludedBox: byId("excluded-box"),
+  excludedTitle: byId("lbl-excluded"),
+  excludedHint: byId("lbl-excluded-hint"),
+  excludedTiles: byId("excluded-tiles"),
+  excludedForm: byId<HTMLFormElement>("excluded-form"),
+  excludedInput: byId<HTMLInputElement>("excluded-input"),
+  excludedButton: byId<HTMLButtonElement>("btn-excluded"),
   copyReport: byId<HTMLButtonElement>("btn-copy-report"),
   saveReport: byId<HTMLButtonElement>("btn-save-report"),
   clearLogs: byId<HTMLButtonElement>("btn-clear-logs"),
@@ -119,6 +133,8 @@ async function measurePing() {
 let logs: string[] = [];
 let report: DiagReport | null = null;
 let diagRunning = false;
+let trials: Trial[] | null = null;
+let trialProgress: TrialProgress | null = null;
 
 function logClass(line: string): string {
   if (line.includes(" [E] ")) return "log-e";
@@ -143,8 +159,58 @@ function renderLogs() {
   if (stick) ui.logview.scrollTop = ui.logview.scrollHeight;
 }
 
+function renderTrials() {
+  const s = text();
+  ui.testAll.textContent = trialProgress
+    ? s.testRunning.replace("{step}", String(trialProgress.step)).replace("{total}", String(trialProgress.total))
+    : s.testAll;
+  ui.testAll.disabled = trialProgress !== null;
+  ui.trials.hidden = trials === null;
+  if (!trials) return;
+  const fastest = trials.filter((t) => t.ok).sort((a, b) => (a.ms ?? 0) - (b.ms ?? 0))[0];
+  const rows = trials.map((trial) => {
+    const row = document.createElement("div");
+    row.className = `diag ${trial.ok ? (trial === fastest ? "ok" : "info") : "fail"}`;
+    const dot = document.createElement("span");
+    dot.className = "diag-dot";
+    const body = document.createElement("div");
+    const main = document.createElement("div");
+    main.className = "diag-text";
+    const name = trial.custom ? s.testCustom : s.testSetting.replace("{n}", String(trial.number));
+    main.textContent = `${name}: ${trial.ok ? `${trial.ms} ms` : s.testFailed}`;
+    body.append(main);
+    if (trial === fastest) {
+      const note = document.createElement("div");
+      note.className = "diag-hint";
+      note.textContent = s.testBest;
+      body.append(note);
+    }
+    row.append(dot, body);
+    return row;
+  });
+  if (!fastest) {
+    const none = document.createElement("div");
+    none.className = "diag fail";
+    none.textContent = s.testNone;
+    rows.unshift(none);
+  }
+  ui.trials.replaceChildren(...rows);
+}
+
+function renderExcluded() {
+  const s = text();
+  ui.excludedTiles.replaceChildren(
+    ...settings.excluded.map((domain) => {
+      const button = option(domain, true, "remove", () => void save({ excluded: settings.excluded.filter((d) => d !== domain) }));
+      button.title = `${s.remove} ${domain}`;
+      return button;
+    }),
+  );
+}
+
 function renderReport() {
   const s = text();
+  renderTrials();
   ui.runDiag.textContent = diagRunning ? s.diagRunning : s.runDiagnostics;
   ui.runDiag.disabled = diagRunning;
   ui.copyReport.textContent = ui.copyReport.classList.contains("done") ? s.copied : s.copyReport;
@@ -428,6 +494,19 @@ function renderSettings() {
   if (document.activeElement !== ui.dohInput) ui.dohInput.value = settings.customDoh ?? "";
   ui.dohButton.title = s.customDohSave;
   ui.dohButton.setAttribute("aria-label", s.customDohSave);
+  ui.profileTitle.textContent = s.customProfile;
+  ui.profileHint.textContent = isWindows ? s.customProfileHintWindows : s.customProfileHint;
+  ui.profileInput.placeholder = isWindows ? "-5 --set-ttl 5" : "tlsrec=sni+1 split=2";
+  if (document.activeElement !== ui.profileInput) ui.profileInput.value = settings.customProfile ?? "";
+  ui.profileButton.title = s.customProfileSave;
+  ui.profileButton.setAttribute("aria-label", s.customProfileSave);
+  ui.excludedBox.hidden = isWindows;
+  ui.excludedTitle.textContent = s.excluded;
+  ui.excludedHint.textContent = s.excludedHint;
+  ui.excludedInput.placeholder = s.excludedPlaceholder;
+  ui.excludedButton.title = s.addSite;
+  ui.excludedButton.setAttribute("aria-label", s.addSite);
+  renderExcluded();
   ui.version.textContent = `FreeDPI ${snapshot.version}`;
   ui.source.title = s.source;
   ui.quit.textContent = s.quit;
@@ -477,6 +556,8 @@ async function save(change: Partial<Preferences>) {
     selective: settings.selective,
     customDoh: settings.customDoh ?? "",
     windowsDns: settings.windowsDns ?? "yandex",
+    customProfile: settings.customProfile ?? "",
+    excluded: settings.excluded ?? [],
     ...change,
   };
   settings = await backend.savePreferences(preferences);
@@ -533,6 +614,8 @@ function openSheet(open: boolean) {
   if (!open) {
     ui.addInput.classList.remove("invalid");
     ui.dohInput.classList.remove("invalid");
+    ui.profileInput.classList.remove("invalid");
+    ui.excludedInput.classList.remove("invalid");
   }
 }
 
@@ -584,6 +667,51 @@ function bind() {
     if (settings.debug) logs = (await backend.getLogs()).slice(-LOG_LIMIT);
     render();
   });
+  ui.testAll.addEventListener("click", async () => {
+    if (status.phase !== "off" && status.phase !== "error") {
+      flash(text().testBusy);
+      return;
+    }
+    trialProgress = { step: 0, total: 0 };
+    trials = null;
+    renderTrials();
+    try {
+      trials = await backend.testAll();
+    } catch {
+      flash(text().testBusy);
+    }
+    trialProgress = null;
+    renderTrials();
+  });
+  backend.onTrial((progress) => {
+    if (trialProgress === null) return;
+    trialProgress = progress;
+    renderTrials();
+  });
+  ui.profileForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const wanted = ui.profileInput.value.trim().replace(/\s+/g, " ");
+    await save({ customProfile: wanted });
+    const accepted = !wanted || settings.customProfile === wanted;
+    ui.profileInput.classList.toggle("invalid", !accepted);
+    ui.profileInput.title = accepted ? "" : text().customProfileInvalid;
+    if (!accepted) ui.profileInput.value = wanted;
+    else ui.profileInput.blur();
+  });
+  ui.profileInput.addEventListener("input", () => ui.profileInput.classList.remove("invalid"));
+  ui.excludedForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const domain = normalizeDomain(ui.excludedInput.value);
+    if (!domain) {
+      ui.excludedInput.classList.add("invalid");
+      ui.excludedInput.title = text().invalidSite;
+      return;
+    }
+    ui.excludedInput.classList.remove("invalid");
+    ui.excludedInput.value = "";
+    if (!settings.excluded.includes(domain)) void save({ excluded: [...settings.excluded, domain] });
+  });
+  ui.excludedInput.addEventListener("input", () => ui.excludedInput.classList.remove("invalid"));
   ui.runDiag.addEventListener("click", async () => {
     diagRunning = true;
     renderReport();

@@ -61,6 +61,21 @@ impl Status {
     }
 }
 
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Trial {
+    pub number: usize,
+    pub custom: bool,
+    pub ok: bool,
+    pub ms: Option<u64>,
+}
+
+#[derive(Clone, Serialize)]
+struct TrialProgress {
+    step: usize,
+    total: usize,
+}
+
 enum Stop {
     Cancelled,
     Failed(EngineError),
@@ -78,6 +93,7 @@ pub struct Controller {
     demoted: Mutex<Option<String>>,
     recovering: Mutex<bool>,
     wanted: Mutex<bool>,
+    testing: Mutex<bool>,
 }
 
 const MAX_FAILURES: u32 = 2;
@@ -116,6 +132,7 @@ impl Controller {
             demoted: Mutex::new(None),
             recovering: Mutex::new(false),
             wanted: Mutex::new(false),
+            testing: Mutex::new(false),
         })
     }
 
@@ -284,7 +301,7 @@ impl Controller {
         let (sender, mut cancel) = watch::channel(false);
         {
             let mut status = lock(&self.status);
-            if matches!(status.phase, Phase::Connecting | Phase::On | Phase::Stopping) {
+            if *lock(&self.testing) || matches!(status.phase, Phase::Connecting | Phase::On | Phase::Stopping) {
                 return;
             }
             *lock(&self.cancel) = Some(sender);
@@ -437,13 +454,87 @@ impl Controller {
         self.session.lock().await.as_ref().and_then(|running| running.probe_proxy())
     }
 
+    fn candidates(settings: &Settings) -> Vec<String> {
+        let mut profiles = catalog::ordered(Engine::profiles(settings.region), settings.profile.as_deref());
+        if !settings.custom_profile.is_empty() {
+            profiles.retain(|p| *p != settings.custom_profile);
+            profiles.insert(0, settings.custom_profile.clone());
+        }
+        profiles
+    }
+
+    pub async fn test_all(&self) -> Result<Vec<Trial>, String> {
+        {
+            let mut testing = lock(&self.testing);
+            if *testing || !matches!(self.status().phase, Phase::Off | Phase::Error) {
+                return Err("busy".into());
+            }
+            *testing = true;
+        }
+        let result = self.run_trials().await;
+        *lock(&self.testing) = false;
+        result
+    }
+
+    async fn run_trials(&self) -> Result<Vec<Trial>, String> {
+        let _session = self.session.lock().await;
+        let settings = self.settings();
+        let urls = catalog::target_urls(&settings.targets, &settings.custom);
+        let only = settings
+            .selective
+            .then(|| catalog::target_domains(&settings.targets, &settings.custom));
+        let profiles = Self::candidates(&settings);
+        self.engine.prepare().await.map_err(|e| e.code().to_string())?;
+        log::write(format!("testing all {} settings", profiles.len()));
+        let total = profiles.len();
+        let mut trials = Vec::new();
+        for (index, profile) in profiles.iter().enumerate() {
+            let _ = self.app.emit("trial", TrialProgress { step: index + 1, total });
+            let custom = *profile == settings.custom_profile;
+            let number = self.profile_number(profile).0;
+            let started = std::time::Instant::now();
+            let ok = match self
+                .engine
+                .start(profile, only.as_deref(), &settings.excluded, &settings.windows_dns, &settings.custom_doh)
+                .await
+            {
+                Ok(mut running) => {
+                    let ok = running.alive() && probe::reachable(&urls, running.probe_proxy()).await;
+                    running.stop().await;
+                    ok
+                }
+                Err(error) if error.fatal() => return Err(error.code().to_string()),
+                Err(_) => false,
+            };
+            let ms = ok.then(|| started.elapsed().as_millis() as u64);
+            log::write(format!(
+                "test {}: setting {} {}",
+                index + 1,
+                if custom { "custom".to_string() } else { number.to_string() },
+                ms.map_or("failed".to_string(), |m| format!("works ({m} ms)"))
+            ));
+            trials.push(Trial { number, custom, ok, ms });
+        }
+        let best = trials
+            .iter()
+            .zip(&profiles)
+            .filter(|(t, _)| t.ok)
+            .min_by_key(|(t, _)| t.ms)
+            .map(|(_, p)| p.clone());
+        if let Some(best) = best {
+            self.update(|s| s.profile = Some(best));
+            self.publish();
+        }
+        Ok(trials)
+    }
+
     async fn search(&self, cancel: &mut watch::Receiver<bool>) -> Result<(Running, String), Stop> {
         let settings = self.settings();
         let urls = catalog::target_urls(&settings.targets, &settings.custom);
         let only = settings
             .selective
             .then(|| catalog::target_domains(&settings.targets, &settings.custom));
-        let mut profiles = catalog::ordered(Engine::profiles(settings.region), settings.profile.as_deref());
+        let mut profiles = Self::candidates(&settings);
         if let Some(demoted) = lock(&self.demoted).take() {
             if let Some(index) = profiles.iter().position(|p| *p == demoted) {
                 let item = profiles.remove(index);
@@ -470,7 +561,7 @@ impl Controller {
 
             let mut running = match self
                 .engine
-                .start(&profile, only.as_deref(), &settings.windows_dns, &settings.custom_doh)
+                .start(&profile, only.as_deref(), &settings.excluded, &settings.windows_dns, &settings.custom_doh)
                 .await
             {
                 Ok(running) => running,

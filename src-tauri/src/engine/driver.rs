@@ -79,12 +79,17 @@ impl Engine {
         Ok(())
     }
 
-    pub async fn start(&self, profile: &str, only: Option<&[String]>, windows_dns: &str, _custom_doh: &str) -> Result<Running, EngineError> {
+    pub async fn start(&self, profile: &str, only: Option<&[String]>, excluded: &[String], windows_dns: &str, _custom_doh: &str) -> Result<Running, EngineError> {
         let mut command = Command::new(&self.exe);
         command.args(profile.split_whitespace()).args(dns_args(windows_dns));
         if let Some(domains) = only {
             let list = std::env::temp_dir().join(format!("freedpi-blacklist-{}.txt", std::process::id()));
-            std::fs::write(&list, domains.join("\n")).map_err(|e| EngineError::Failed(e.to_string()))?;
+            let kept: Vec<&str> = domains
+                .iter()
+                .filter(|d| !catalog::covers(excluded, d))
+                .map(String::as_str)
+                .collect();
+            std::fs::write(&list, kept.join("\n")).map_err(|e| EngineError::Failed(e.to_string()))?;
             command.arg("--blacklist").arg(list);
         }
         command

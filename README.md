@@ -135,6 +135,12 @@ Restart a browser after connecting if it was already open.
 
 **Only test sites**, also under **Advanced**, applies the bypass only to the test sites and their related domains. The rest of your traffic is left completely untouched. Blocked sites that are not in the list will not open while this is on. It is off by default.
 
+**Custom setting**, also under **Advanced**, is tried before the built-in settings. On Windows it takes GoodbyeDPI flags (for example `-5 --set-ttl 5`); on macOS and Linux it takes proxy options such as `tlsrec=sni+1 split=2 disorder=1 chunk=40 delay=5`. FreeDPI manages the DNS and site-list flags itself, so those are not accepted.
+
+**Excluded sites** (macOS and Linux), also under **Advanced**, always use your normal connection. Use it for banking or work sites that break when their traffic is changed.
+
+**Local proxy** (macOS and Linux): FreeDPI listens on `127.0.0.1:18080` for both HTTP and SOCKS5, so apps that only support SOCKS5 can use it too.
+
 **Help**, also under **Advanced**, has a button that copies diagnostics (version, settings, status and recent log lines, with no personal data) and a button that opens a new issue on GitHub.
 
 **Debug** is for finding out why something does not open. Turning on **Debug mode** shows a live log under the power button. **Run diagnostics** checks, in one go:
@@ -143,6 +149,8 @@ Restart a browser after connecting if it was already open.
 - DNS: your provider's answer compared with secure DNS, so fake or blocked answers stand out,
 - every test site, step by step (DNS, TCP, HTTPS) and with timings, directly and through FreeDPI,
 - the engine: GoodbyeDPI and the WinDivert driver on Windows, the local proxy and system proxy on macOS and Linux, plus Kaspersky or other DPI tools that get in the way.
+
+**Test all settings**, next to Run diagnostics, tries every setting while FreeDPI is off and shows which ones work and how fast. The fastest one is tried first from then on.
 
 Each problem comes with a short explanation, such as "connection reset: most likely DPI blocking". The report can be copied or saved as a file to attach to an issue. Your local IP address is masked in it.
 

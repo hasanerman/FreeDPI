@@ -153,7 +153,9 @@
               <p class="hint" id="lbl-debug-hint"></p>
               <div class="tools">
                 <button class="tool primary" id="btn-run-diag" type="button"></button>
+                <button class="tool" id="btn-test-all" type="button"></button>
               </div>
+              <div class="report" id="trials" hidden></div>
               <div class="tools">
                 <button class="tool" id="btn-copy-report" type="button" disabled></button>
                 <button class="tool" id="btn-save-report" type="button" disabled></button>
@@ -195,6 +197,25 @@
                   <input id="doh-input" type="text" spellcheck="false" />
                   <button class="add-btn" id="btn-doh" type="submit">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  </button>
+                </form>
+              </div>
+              <h3 id="lbl-profile"></h3>
+              <p class="hint" id="lbl-profile-hint"></p>
+              <form class="add" id="profile-form" autocomplete="off">
+                <input id="profile-input" type="text" spellcheck="false" />
+                <button class="add-btn" id="btn-profile" type="submit">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                </button>
+              </form>
+              <div id="excluded-box" hidden>
+                <h3 id="lbl-excluded"></h3>
+                <p class="hint" id="lbl-excluded-hint"></p>
+                <div class="options" id="excluded-tiles"></div>
+                <form class="add" id="excluded-form" autocomplete="off">
+                  <input id="excluded-input" type="text" spellcheck="false" />
+                  <button class="add-btn" id="btn-excluded" type="submit">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
                   </button>
                 </form>
               </div>

@@ -92,6 +92,7 @@ fn main() {
             commands::open_repository,
             commands::report_issue,
             commands::diagnostics,
+            commands::test_all,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start FreeDPI");

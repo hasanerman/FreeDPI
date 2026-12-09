@@ -24,6 +24,8 @@ export interface Settings {
   selective: boolean;
   customDoh: string;
   windowsDns: WindowsDns;
+  customProfile: string;
+  excluded: string[];
   autostart: boolean;
   language: string;
   profile: string | null;
@@ -58,6 +60,20 @@ export interface Preferences {
   selective: boolean;
   customDoh: string;
   windowsDns: WindowsDns;
+  customProfile: string;
+  excluded: string[];
+}
+
+export interface Trial {
+  number: number;
+  custom: boolean;
+  ok: boolean;
+  ms: number | null;
+}
+
+export interface TrialProgress {
+  step: number;
+  total: number;
 }
 
 export interface TargetInfo {
@@ -91,6 +107,8 @@ export interface Backend {
   setDebug(enabled: boolean): Promise<Settings>;
   ping(): Promise<number | null>;
   runDiagnostics(): Promise<DiagReport>;
+  testAll(): Promise<Trial[]>;
+  onTrial(handler: (progress: TrialProgress) => void): void;
   getLogs(): Promise<string[]>;
   clearLogs(): Promise<void>;
   saveReport(text: string): Promise<string>;

@@ -30,7 +30,7 @@ pub struct Server {
 }
 
 impl Server {
-    pub async fn start(method: Method, resolver: Arc<Resolver>, only: Option<Arc<Vec<String>>>) -> io::Result<Self> {
+    pub async fn start(method: Method, resolver: Arc<Resolver>, only: Option<Arc<Vec<String>>>, excluded: Arc<Vec<String>>) -> io::Result<Self> {
         let listener = match TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], PREFERRED_PORT))).await {
             Ok(listener) => listener,
             Err(_) => TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0))).await?,
@@ -47,10 +47,10 @@ impl Server {
                     Ok((client, _)) => {
                         let method = method.clone();
                         let resolver = resolver.clone();
-                        let only = only.clone();
+                        let rules = Rules { only: only.clone(), excluded: excluded.clone() };
                         tokio::spawn(async move {
                             let _permit = permit;
-                            let _ = serve(client, &method, &resolver, only.as_deref().map(Vec::as_slice)).await;
+                            let _ = serve(client, &method, &resolver, &rules).await;
                         });
                     }
                     Err(_) => {
@@ -74,13 +74,29 @@ impl Drop for Server {
     }
 }
 
+struct Rules {
+    only: Option<Arc<Vec<String>>>,
+    excluded: Arc<Vec<String>>,
+}
+
+impl Rules {
+    fn bypass(&self, host: &str) -> bool {
+        self.only.as_deref().is_none_or(|domains| crate::catalog::covers(domains, host))
+            && !crate::catalog::covers(&self.excluded, host)
+    }
+}
+
 enum Request {
     Connect { host: String, port: u16 },
     Forward { host: String, port: u16, head: Vec<u8> },
 }
 
-async fn serve(mut client: TcpStream, method: &Method, resolver: &Resolver, only: Option<&[String]>) -> io::Result<()> {
+async fn serve(mut client: TcpStream, method: &Method, resolver: &Resolver, rules: &Rules) -> io::Result<()> {
     client.set_nodelay(true)?;
+    let mut first = [0u8; 1];
+    if timeout(IO_TIMEOUT, client.peek(&mut first)).await.map_err(|_| io::Error::from(io::ErrorKind::TimedOut))?? == 1 && first[0] == 5 {
+        return socks(client, method, resolver, rules).await;
+    }
     let (head, body) = timeout(IO_TIMEOUT, read_head(&mut client))
         .await
         .map_err(|_| io::Error::from(io::ErrorKind::TimedOut))??;
@@ -97,7 +113,7 @@ async fn serve(mut client: TcpStream, method: &Method, resolver: &Resolver, only
             };
             client.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n").await?;
             let hello = read_client_hello(&mut client, body).await?;
-            let bypass = only.is_none_or(|domains| crate::catalog::covers(domains, &host));
+            let bypass = rules.bypass(&host);
             if bypass && !hello.is_empty() {
                 method.send(&mut upstream, &hello).await?;
             } else {
@@ -107,7 +123,7 @@ async fn serve(mut client: TcpStream, method: &Method, resolver: &Resolver, only
         }
         Request::Forward { host, port, head } => {
             let mut upstream = connect(resolver, &host, port).await?;
-            let bypass = only.is_none_or(|domains| crate::catalog::covers(domains, &host));
+            let bypass = rules.bypass(&host);
             if bypass && !head.is_empty() {
                 method.send(&mut upstream, &head).await?;
             } else {
@@ -120,6 +136,68 @@ async fn serve(mut client: TcpStream, method: &Method, resolver: &Resolver, only
         }
     }
     Ok(())
+}
+
+async fn socks(mut client: TcpStream, method: &Method, resolver: &Resolver, rules: &Rules) -> io::Result<()> {
+    let invalid = || io::Error::from(io::ErrorKind::InvalidData);
+    let mut greeting = [0u8; 2];
+    timeout(IO_TIMEOUT, client.read_exact(&mut greeting)).await.map_err(|_| invalid())??;
+    let mut methods = vec![0u8; greeting[1] as usize];
+    timeout(IO_TIMEOUT, client.read_exact(&mut methods)).await.map_err(|_| invalid())??;
+    if !methods.contains(&0) {
+        client.write_all(&[5, 0xff]).await?;
+        return Err(invalid());
+    }
+    client.write_all(&[5, 0]).await?;
+
+    let mut header = [0u8; 4];
+    timeout(IO_TIMEOUT, client.read_exact(&mut header)).await.map_err(|_| invalid())??;
+    let host = match header[3] {
+        1 => {
+            let mut ip = [0u8; 4];
+            client.read_exact(&mut ip).await?;
+            std::net::Ipv4Addr::from(ip).to_string()
+        }
+        4 => {
+            let mut ip = [0u8; 16];
+            client.read_exact(&mut ip).await?;
+            std::net::Ipv6Addr::from(ip).to_string()
+        }
+        3 => {
+            let mut len = [0u8; 1];
+            client.read_exact(&mut len).await?;
+            let mut name = vec![0u8; len[0] as usize];
+            client.read_exact(&mut name).await?;
+            String::from_utf8(name).map_err(|_| invalid())?
+        }
+        _ => {
+            client.write_all(&[5, 8, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
+            return Err(invalid());
+        }
+    };
+    let mut port = [0u8; 2];
+    client.read_exact(&mut port).await?;
+    let port = u16::from_be_bytes(port);
+    if header[0] != 5 || header[1] != 1 {
+        client.write_all(&[5, 7, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
+        return Err(invalid());
+    }
+
+    let mut upstream = match connect(resolver, &host, port).await {
+        Ok(stream) => stream,
+        Err(e) => {
+            let _ = client.write_all(&[5, 5, 0, 1, 0, 0, 0, 0, 0, 0]).await;
+            return Err(e);
+        }
+    };
+    client.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
+    let first = read_client_hello(&mut client, Vec::new()).await?;
+    if rules.bypass(&host) && !first.is_empty() {
+        method.send(&mut upstream, &first).await?;
+    } else {
+        upstream.write_all(&first).await?;
+    }
+    relay(&mut client, &mut upstream, IDLE_TIMEOUT).await
 }
 
 async fn relay(client: &mut TcpStream, upstream: &mut TcpStream, idle: Duration) -> io::Result<()> {
@@ -325,7 +403,7 @@ mod tests {
         });
 
         let method = Method::parse("tlsrec=sni+1 split=sni+3").unwrap();
-        let server = Server::start(method, Arc::new(Resolver::new()), None).await.unwrap();
+        let server = Server::start(method, Arc::new(Resolver::new()), None, Arc::default()).await.unwrap();
         let mut client = TcpStream::connect(("127.0.0.1", server.port())).await.unwrap();
         client
             .write_all(format!("CONNECT 127.0.0.1:{upstream_port} HTTP/1.1\r\n\r\n").as_bytes())
@@ -343,6 +421,47 @@ mod tests {
         let received = server_side.await.unwrap();
         assert_eq!(received.len(), hello.len() + 5);
         assert_eq!(tls::record_len(&received), tls::sni_offset(&hello).map(|s| s + 1));
+    }
+
+    #[tokio::test]
+    async fn tunnels_socks5() {
+        let upstream = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let upstream_port = upstream.local_addr().unwrap().port();
+        let server_side = tokio::spawn(async move {
+            let (mut socket, _) = upstream.accept().await.unwrap();
+            let mut ping = [0u8; 4];
+            socket.read_exact(&mut ping).await.unwrap();
+            socket.write_all(b"pong").await.unwrap();
+            ping
+        });
+
+        let method = Method::parse("split=1").unwrap();
+        let server = Server::start(method, Arc::new(Resolver::new()), None, Arc::default()).await.unwrap();
+        let mut client = TcpStream::connect(("127.0.0.1", server.port())).await.unwrap();
+        client.write_all(&[5, 1, 0]).await.unwrap();
+        let mut choice = [0u8; 2];
+        client.read_exact(&mut choice).await.unwrap();
+        assert_eq!(choice, [5, 0]);
+        let mut request = vec![5, 1, 0, 1, 127, 0, 0, 1];
+        request.extend_from_slice(&upstream_port.to_be_bytes());
+        client.write_all(&request).await.unwrap();
+        let mut reply = [0u8; 10];
+        client.read_exact(&mut reply).await.unwrap();
+        assert_eq!(reply[1], 0);
+        client.write_all(b"ping").await.unwrap();
+        let mut pong = [0u8; 4];
+        client.read_exact(&mut pong).await.unwrap();
+        assert_eq!(&pong, b"pong");
+        assert_eq!(&server_side.await.unwrap(), b"ping");
+    }
+
+    #[test]
+    fn exclusions_win_over_bypass() {
+        let rules = Rules { only: None, excluded: Arc::new(vec!["bank.com".into()]) };
+        assert!(rules.bypass("discord.com"));
+        assert!(!rules.bypass("www.bank.com"));
+        let rules = Rules { only: Some(Arc::new(vec!["discord.com".into()])), excluded: Arc::default() };
+        assert!(!rules.bypass("example.com"));
     }
 
     #[tokio::test]
@@ -367,7 +486,7 @@ mod tests {
         });
 
         let method = Method::parse("tlsrec=sni+1 split=sni+3").unwrap();
-        let server = Server::start(method, Arc::new(Resolver::new()), None).await.unwrap();
+        let server = Server::start(method, Arc::new(Resolver::new()), None, Arc::default()).await.unwrap();
         let mut client = TcpStream::connect(("127.0.0.1", server.port())).await.unwrap();
         let req = format!("GET http://127.0.0.1:{upstream_port}/ping HTTP/1.1\r\nHost: 127.0.0.1:{upstream_port}\r\n\r\n");
         client.write_all(req.as_bytes()).await.unwrap();
@@ -401,7 +520,7 @@ mod tests {
     #[ignore]
     async fn serve_for_manual_testing() {
         let spec = std::env::var("FREEDPI_METHOD").unwrap_or_else(|_| "split=1".into());
-        let server = Server::start(Method::parse(&spec).unwrap(), Arc::new(Resolver::new()), None).await.unwrap();
+        let server = Server::start(Method::parse(&spec).unwrap(), Arc::new(Resolver::new()), None, Arc::default()).await.unwrap();
         eprintln!("listening on {} with {spec}", server.port());
         tokio::time::sleep(Duration::from_secs(90)).await;
     }
@@ -413,7 +532,7 @@ mod tests {
         let urls = vec!["https://discord.com/api/v9/gateway".to_string()];
         let mut working = Vec::new();
         for profile in crate::catalog::proxy_profiles(crate::catalog::Region::Auto) {
-            let server = Server::start(Method::parse(profile).unwrap(), resolver.clone(), None).await.unwrap();
+            let server = Server::start(Method::parse(profile).unwrap(), resolver.clone(), None, Arc::default()).await.unwrap();
             let ok = crate::probe::reachable(&urls, Some(server.port())).await;
             eprintln!("{profile:<28} {}", if ok { "ok" } else { "blocked" });
             if ok {

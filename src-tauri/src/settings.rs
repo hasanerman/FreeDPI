@@ -15,6 +15,8 @@ pub struct Settings {
     pub selective: bool,
     pub custom_doh: String,
     pub windows_dns: String,
+    pub custom_profile: String,
+    pub excluded: Vec<String>,
     pub autostart: bool,
     pub language: String,
     pub profile: Option<String>,
@@ -36,6 +38,10 @@ pub struct Preferences {
     pub custom_doh: String,
     #[serde(default)]
     pub windows_dns: String,
+    #[serde(default)]
+    pub custom_profile: String,
+    #[serde(default)]
+    pub excluded: Vec<String>,
 }
 
 impl Default for Settings {
@@ -47,6 +53,8 @@ impl Default for Settings {
             selective: false,
             custom_doh: String::new(),
             windows_dns: "yandex".into(),
+            custom_profile: String::new(),
+            excluded: Vec::new(),
             autostart: false,
             language: String::new(),
             profile: None,
@@ -83,18 +91,14 @@ impl Settings {
         self.selective = prefs.selective;
         self.custom_doh = normalize_doh_url(&prefs.custom_doh);
         self.windows_dns = normalize_windows_dns(&prefs.windows_dns);
+        self.custom_profile = normalize_profile(&prefs.custom_profile);
+        self.excluded = domains(&prefs.excluded);
         self.targets = prefs
             .targets
             .into_iter()
             .filter(|id| catalog::TARGETS.iter().any(|t| t.id == id))
             .collect();
-        let mut custom: Vec<String> = Vec::new();
-        for domain in prefs.custom.iter().filter_map(|d| catalog::normalize_domain(d)) {
-            if !custom.contains(&domain) {
-                custom.push(domain);
-            }
-        }
-        self.custom = custom;
+        self.custom = domains(&prefs.custom);
     }
 
     pub fn add_site(&mut self, domain: &str) -> bool {
@@ -122,6 +126,38 @@ impl Settings {
             "en"
         }
         .into();
+    }
+}
+
+fn domains(input: &[String]) -> Vec<String> {
+    let mut list: Vec<String> = Vec::new();
+    for domain in input.iter().filter_map(|d| catalog::normalize_domain(d)) {
+        if !list.contains(&domain) {
+            list.push(domain);
+        }
+    }
+    list
+}
+
+const MANAGED_FLAGS: &[&str] = &["--blacklist", "--dns-addr", "--dns-port", "--dnsv6-addr", "--dnsv6-port", "--fake-from-hex-file"];
+
+pub fn normalize_profile(input: &str) -> String {
+    let text = input.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.is_empty() || text.len() > 300 {
+        return String::new();
+    }
+    let safe = text
+        .split(' ')
+        .all(|token| token.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.,:=+/".contains(&b)) && !MANAGED_FLAGS.contains(&token));
+    if !safe {
+        return String::new();
+    }
+    if cfg!(windows) {
+        if text.starts_with('-') { text } else { String::new() }
+    } else if crate::engine::proxy::Method::parse(&text).is_some() {
+        text
+    } else {
+        String::new()
     }
 }
 
@@ -172,7 +208,13 @@ mod tests {
             selective: true,
             custom_doh: " https://dns.quad9.net/dns-query ".into(),
             windows_dns: "cloudflare".into(),
+            custom_profile: if cfg!(windows) { "-5  --set-ttl 3".into() } else { "split=2".into() },
+            excluded: vec!["Bank.com".into(), "bank.com".into(), "bad domain".into()],
         });
+        assert_eq!(settings.excluded, vec!["bank.com"]);
+        assert!(!settings.custom_profile.is_empty());
+        assert_eq!(normalize_profile("-5 & calc.exe"), "");
+        assert_eq!(normalize_profile("-5 --blacklist C:/x.txt"), "");
         assert!(settings.selective);
         assert_eq!(settings.targets, vec!["discord"]);
         assert_eq!(settings.custom, vec!["example.com"]);
