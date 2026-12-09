@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.6
+
+- Diagnostics now detect sites that are blocked by IP address and say clearly that FreeDPI cannot bypass this; Settings > Advanced > Help and the README list what FreeDPI can and cannot bypass.
+- On macOS and Linux the local proxy tries all addresses of a site in parallel and, when a Cloudflare site's addresses are blocked, connects through another Cloudflare address.
+- The "no setting worked" message now mentions IP blocking.
+
 ## 1.0.5
 
 - Added a custom setting under Settings > Advanced, tried before the built-in settings: GoodbyeDPI flags on Windows, proxy options on macOS and Linux.

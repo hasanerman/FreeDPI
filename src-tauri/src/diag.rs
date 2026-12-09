@@ -407,6 +407,19 @@ async fn https(url: &str, proxy: Option<u16>) -> Attempt {
     }
 }
 
+async fn reachable_any(ips: &[IpAddr]) -> bool {
+    let mut set = tokio::task::JoinSet::new();
+    for ip in ips.iter().copied().take(6) {
+        set.spawn(async move { timeout(STEP_TIMEOUT, TcpStream::connect(SocketAddr::new(ip, 443))).await });
+    }
+    while let Some(result) = set.join_next().await {
+        if matches!(result, Ok(Ok(Ok(_)))) {
+            return true;
+        }
+    }
+    false
+}
+
 async fn site(url: String, proxy: Option<u16>, connected: bool) -> Vec<Item> {
     let mut items = Vec::new();
     let Some(host) = reqwest::Url::parse(&url).ok().and_then(|u| u.host_str().map(String::from)) else {
@@ -437,6 +450,20 @@ async fn site(url: String, proxy: Option<u16>, connected: bool) -> Vec<Item> {
             Err(_) => {
                 first_failure = Some("site_timeout");
                 steps.push("TCP timed out".into());
+            }
+        }
+    }
+    if matches!(first_failure, Some("site_timeout") | Some("site_reset") | Some("site_refused")) {
+        if let Some(ips) = Resolver::new().lookup_secure(&host).await.filter(|ips| !ips.is_empty()) {
+            if reachable_any(&ips).await {
+                first_failure = Some("dns_bogon");
+            } else {
+                first_failure = Some(if cfg!(windows) || !ips.iter().all(crate::engine::proxy::cdn::cloudflare) {
+                    "ip_block"
+                } else {
+                    "ip_block_cdn"
+                });
+                steps.push(format!("all {} secure DNS addresses unreachable", ips.len()));
             }
         }
     }
@@ -597,6 +624,8 @@ pub fn hint_text(code: &str) -> &'static str {
         "other_dpi" => "Another DPI tool is running. Close it, it conflicts with FreeDPI.",
         "sysproxy_missing" => "The system proxy is not set to FreeDPI. Disconnect and connect again.",
         "sysproxy_manual" => "This desktop has no system proxy. Set the proxy address in your apps.",
+        "ip_block" => "Every address of this site is unreachable: it is blocked by IP address. FreeDPI cannot bypass IP blocking; only a VPN or proxy server abroad can.",
+        "ip_block_cdn" => "This site's addresses are blocked by IP. On macOS and Linux FreeDPI tries other Cloudflare addresses, which helps when only some of them are blocked.",
         "browser_doh" => "This browser skips FreeDPI's DNS. If sites show certificate errors, turn off Secure DNS in its settings.",
         _ => "",
     }
@@ -670,7 +699,7 @@ mod tests {
             "no_internet", "ipv6_on", "vpn", "proxy_other", "not_connected", "dns_failed", "dns_bogon",
             "dns_mismatch", "dns_redirect_fail", "doh_all_failed", "site_reset", "site_timeout", "site_cert", "site_refused",
             "site_closed", "site_dns", "site_error", "site_other", "dpi_confirmed", "both_fail", "engine_down",
-            "windivert_missing", "kaspersky", "other_dpi", "sysproxy_missing", "sysproxy_manual", "browser_doh",
+            "windivert_missing", "kaspersky", "other_dpi", "sysproxy_missing", "sysproxy_manual", "browser_doh", "ip_block", "ip_block_cdn",
         ] {
             assert!(!hint_text(code).is_empty(), "{code}");
         }

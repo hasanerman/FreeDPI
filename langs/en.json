@@ -122,6 +122,10 @@
         "a": "Your browser uses its own Secure DNS and skips FreeDPI. Turn off Secure DNS (DNS over HTTPS) in your browser's privacy settings. The Debug screen warns you when a browser has it on."
       },
       {
+        "q": "Does FreeDPI work in China or Iran?",
+        "a": "Only partly. FreeDPI beats DPI filtering and DNS blocking, but it cannot open sites blocked by IP address, which is common in China, Iran and Turkmenistan. There you need a VPN or a proxy server abroad. Run diagnostics tells you when a site is blocked by IP."
+      },
+      {
         "q": "Is it free?",
         "a": "Yes. FreeDPI is free and open source under the GPL-3.0 license, with no account, ads or telemetry."
       }

@@ -122,6 +122,10 @@
         "a": "Tarayıcın kendi Güvenli DNS'ini kullanıyor ve FreeDPI'ı atlıyor. Tarayıcının gizlilik ayarlarından Güvenli DNS'i (DNS over HTTPS) kapat. Debug ekranı bir tarayıcıda bu açıksa seni uyarır."
       },
       {
+        "q": "FreeDPI Çin'de veya İran'da çalışır mı?",
+        "a": "Kısmen. FreeDPI DPI filtresini ve DNS engelini aşar ama IP adresinden engellenmiş siteleri açamaz. Bu Çin, İran ve Türkmenistan'da yaygın; oralarda yurt dışında bir VPN veya proxy sunucusu gerekir. Tanılama, bir site IP'den engelliyse bunu söyler."
+      },
+      {
         "q": "Ücretli mi?",
         "a": "Hayır. FreeDPI GPL-3.0 lisanslı, ücretsiz ve açık kaynaktır. Hesap, reklam ya da veri toplama yok."
       }

@@ -189,6 +189,23 @@ The full source code is in this repository, and the bundled third-party binaries
 
 The macOS engine runs a local proxy on `127.0.0.1:18080`. It splits the first TLS packet (the ClientHello) into several TCP segments or TLS records, so the site name never appears in one piece, and it can send the first segment out of order. The same engine is covered by tests on both platforms in CI.
 
+## What FreeDPI can and cannot bypass
+
+FreeDPI works on your own computer and connects straight to the site. It does not send your traffic through any server, so it can only beat blocks that look at the content of your connection.
+
+| Block | What it does | FreeDPI |
+| --- | --- | --- |
+| DPI / SNI filtering | Reads the site name in the connection and cuts it | Bypassed: the connection is split and reordered so the filter cannot read it |
+| DNS blocking | Your provider's DNS returns a fake address | Bypassed: FreeDPI uses its own DNS (secure DNS on macOS and Linux) |
+| Plain HTTP filtering | Reads the Host header of `http://` sites | Bypassed |
+| QUIC / HTTP/3 blocking | Drops UDP traffic to sites | Handled: browsers fall back to normal HTTPS, which FreeDPI covers |
+| Partial IP blocking on Cloudflare | Only some Cloudflare addresses of a site are blocked | Helps on macOS and Linux: FreeDPI tries other Cloudflare addresses |
+| Full IP blocking | Every address of the site is unreachable | **Not possible.** Only a VPN or a proxy server abroad helps |
+| Whitelists and shutdowns | Only approved sites work, or the internet is cut | **Not possible** |
+| Strict stateful DPI with active probing | Reassembles split packets and tests the server | Partly: try **Test all settings** and a **Custom setting**; often a VPN is needed |
+
+In practice FreeDPI works well in countries that rely on DPI and DNS blocking, such as Turkey and Russia. In China, Iran and Turkmenistan most large services are blocked by IP address, so FreeDPI alone is not enough there. Run diagnostics tells you when a site is blocked by IP, so you know when FreeDPI cannot help.
+
 ## Privacy
 
 FreeDPI has no accounts, analytics or telemetry. It only connects to:

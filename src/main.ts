@@ -67,6 +67,7 @@ const ui = {
   updateNotes: byId("update-notes"),
   helpTitle: byId("lbl-help"),
   helpHint: byId("lbl-help-hint"),
+  limits: byId("lbl-limits"),
   diagnostics: byId<HTMLButtonElement>("btn-diagnostics"),
   report: byId<HTMLButtonElement>("btn-report"),
   themeTitle: byId("lbl-theme"),
@@ -512,6 +513,7 @@ function renderSettings() {
   ui.quit.textContent = s.quit;
   ui.helpTitle.textContent = s.help;
   ui.helpHint.textContent = s.helpHint;
+  ui.limits.textContent = s.limits;
   if (!ui.diagnostics.classList.contains("done")) ui.diagnostics.textContent = s.copyDiagnostics;
   ui.report.textContent = s.reportIssue;
 }

@@ -1,3 +1,4 @@
+pub(crate) mod cdn;
 mod desync;
 mod dns;
 pub(crate) mod tls;
@@ -328,15 +329,51 @@ fn split_host_port(value: &str, default: u16) -> Option<(String, u16)> {
 }
 
 async fn connect(resolver: &Resolver, host: &str, port: u16) -> io::Result<TcpStream> {
+    let ips = resolver.lookup(host).await?;
+    let error = match race(&ips, port).await {
+        Ok(stream) => return Ok(stream),
+        Err(error) => error,
+    };
+    if ips.is_empty() || !ips.iter().all(cdn::cloudflare) {
+        return Err(error);
+    }
+    let mut spare = Vec::new();
+    for name in cdn::CLOUDFLARE_HOSTS {
+        if let Ok(found) = resolver.lookup(name).await {
+            spare.extend(found.into_iter().filter(|ip| cdn::cloudflare(ip) && !ips.contains(ip)));
+        }
+    }
+    spare.sort();
+    spare.dedup();
+    match race(&spare, port).await {
+        Ok(stream) => {
+            crate::log::write(format!("{host}: its addresses were unreachable, connected through another Cloudflare address"));
+            Ok(stream)
+        }
+        Err(_) => Err(error),
+    }
+}
+
+async fn race(ips: &[std::net::IpAddr], port: u16) -> io::Result<TcpStream> {
+    let mut tasks = tokio::task::JoinSet::new();
+    for (index, ip) in ips.iter().copied().take(6).enumerate() {
+        tasks.spawn(async move {
+            tokio::time::sleep(Duration::from_millis(index as u64 * 250)).await;
+            match timeout(CONNECT_TIMEOUT, TcpStream::connect((ip, port))).await {
+                Ok(result) => result,
+                Err(_) => Err(io::ErrorKind::TimedOut.into()),
+            }
+        });
+    }
     let mut last = io::Error::from(io::ErrorKind::NotFound);
-    for ip in resolver.lookup(host).await? {
-        match timeout(CONNECT_TIMEOUT, TcpStream::connect((ip, port))).await {
+    while let Some(joined) = tasks.join_next().await {
+        match joined {
             Ok(Ok(stream)) => {
                 stream.set_nodelay(true)?;
                 return Ok(stream);
             }
             Ok(Err(e)) => last = e,
-            Err(_) => last = io::ErrorKind::TimedOut.into(),
+            Err(_) => {}
         }
     }
     Err(last)
