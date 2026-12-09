@@ -7,6 +7,9 @@ const WINDOWS_DNS: WindowsDns[] = ["yandex", "cloudflare", "quad9", "adguard", "
 const THEMES = ["system", "light", "dark"] as const;
 type Theme = (typeof THEMES)[number];
 const THEME_KEY = "freedpi-theme";
+const STAR_KEY = "freedpi-star";
+const STAR_AFTER = 3;
+const STAR_LATER_DAYS = 7;
 const CHECK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>';
 const REMOVE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>';
 const DOMAIN = /^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/;
@@ -68,6 +71,12 @@ const ui = {
   helpTitle: byId("lbl-help"),
   helpHint: byId("lbl-help-hint"),
   limits: byId("lbl-limits"),
+  star: byId("star"),
+  starTitle: byId("star-title"),
+  starText: byId("star-text"),
+  starGo: byId<HTMLButtonElement>("btn-star"),
+  starLater: byId<HTMLButtonElement>("btn-star-later"),
+  starNever: byId<HTMLButtonElement>("btn-star-never"),
   diagnostics: byId<HTMLButtonElement>("btn-diagnostics"),
   report: byId<HTMLButtonElement>("btn-report"),
   themeTitle: byId("lbl-theme"),
@@ -609,6 +618,52 @@ function normalizeDohUrl(input: string): string | null {
   }
 }
 
+interface StarState {
+  connects: number;
+  state: "ask" | "never" | "done";
+  next: number;
+}
+
+function starState(): StarState {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STAR_KEY) ?? "") as Partial<StarState>;
+    return { connects: saved.connects ?? 0, state: saved.state ?? "ask", next: saved.next ?? 0 };
+  } catch {
+    return { connects: 0, state: "ask", next: 0 };
+  }
+}
+
+function saveStar(change: Partial<StarState>) {
+  localStorage.setItem(STAR_KEY, JSON.stringify({ ...starState(), ...change }));
+}
+
+function showStar(open: boolean) {
+  const s = text();
+  ui.starTitle.textContent = s.starTitle;
+  ui.starText.textContent = s.starText;
+  ui.starGo.textContent = s.starGo;
+  ui.starLater.textContent = s.starLater;
+  ui.starNever.textContent = s.starNever;
+  ui.star.hidden = !open;
+  if (open) ui.starGo.focus();
+}
+
+function countConnect() {
+  const star = starState();
+  const connects = star.connects + 1;
+  saveStar({ connects });
+  if (star.state !== "ask" || connects < STAR_AFTER || Date.now() < star.next) return;
+  window.setTimeout(() => {
+    if (status.phase === "on" && !ui.sheet.classList.contains("open")) showStar(true);
+  }, 1500);
+}
+
+function closeStar(state: StarState["state"] | "later") {
+  if (state === "later") saveStar({ next: Date.now() + STAR_LATER_DAYS * 86_400_000 });
+  else saveStar({ state });
+  showStar(false);
+}
+
 function openSheet(open: boolean) {
   ui.sheet.classList.toggle("open", open);
   ui.sheet.setAttribute("aria-hidden", String(!open));
@@ -648,6 +703,12 @@ function bind() {
   });
 
   ui.source.addEventListener("click", () => void backend.openRepository());
+  ui.starGo.addEventListener("click", () => {
+    void backend.openRepository();
+    closeStar("done");
+  });
+  ui.starLater.addEventListener("click", () => closeStar("later"));
+  ui.starNever.addEventListener("click", () => closeStar("never"));
   ui.report.addEventListener("click", () => void backend.reportIssue());
   ui.diagnostics.addEventListener("click", async () => {
     const s = text();
@@ -804,7 +865,10 @@ function bind() {
   ui.dohInput.addEventListener("input", () => ui.dohInput.classList.remove("invalid"));
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") openSheet(false);
+    if (event.key === "Escape") {
+      if (!ui.star.hidden) closeStar("later");
+      else openSheet(false);
+    }
   });
   document.addEventListener("contextmenu", (event) => {
     if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
@@ -821,7 +885,10 @@ async function boot() {
 
   backend.onStatus((next) => {
     if (next.phase !== "on") pingMs = null;
-    else if (status.phase !== "on") window.setTimeout(() => void measurePing(), 500);
+    else if (status.phase !== "on") {
+      window.setTimeout(() => void measurePing(), 500);
+      countConnect();
+    }
     status = next;
     renderStatus();
   });

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.7
+
+- After a few successful connections, FreeDPI asks once whether you would like to star the project on GitHub. "Maybe later" asks again in a week, and "Don't show again" turns it off for good.
+
 ## 1.0.6
 
 - Diagnostics now detect sites that are blocked by IP address and say clearly that FreeDPI cannot bypass this; Settings > Advanced > Help and the README list what FreeDPI can and cannot bypass.
