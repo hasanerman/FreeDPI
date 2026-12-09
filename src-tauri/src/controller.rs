@@ -287,7 +287,6 @@ impl Controller {
             if matches!(status.phase, Phase::Connecting | Phase::On | Phase::Stopping) {
                 return;
             }
-            // install cancel before publishing connecting
             *lock(&self.cancel) = Some(sender);
             *lock(&self.wanted) = true;
             *status = Status::connecting(0, 0);

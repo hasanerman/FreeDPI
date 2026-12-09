@@ -2,6 +2,7 @@
 
 mod apps;
 mod autostart;
+mod browsers;
 mod catalog;
 mod commands;
 mod controller;
@@ -110,7 +111,6 @@ fn main() {
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn install_panic_cleanup() {
-    // sigkill cannot be caught
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         engine::Engine::cleanup_on_exit();

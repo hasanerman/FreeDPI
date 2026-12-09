@@ -197,6 +197,8 @@ FreeDPI is not a VPN. It does not hide your IP address or encrypt your traffic b
 
 **Windows: nothing works and Kaspersky is installed.** Kaspersky blocks the WinDivert network driver. Uninstalling Kaspersky completely is required. Disabling it is not enough.
 
+**Windows: "Your connection is not private" (`NET::ERR_CERT_AUTHORITY_INVALID`) on a site that should open.** Your browser uses its own Secure DNS, which skips FreeDPI. Turn it off: in Chrome, Edge or Brave open **Settings > Privacy and security > Security > Use secure DNS**; in Firefox open **Settings > Privacy & Security > DNS over HTTPS** and choose **Off**. Run diagnostics shows a warning when a browser has it on.
+
 **macOS: a site opens in the browser but not in an app.** The app was probably started before FreeDPI connected. Quit the app and open it again.
 
 **macOS or Linux: no internet after FreeDPI was force-killed.** Opening FreeDPI again resets the system proxy automatically. If you need to reset it manually (for example after `kill -9`):

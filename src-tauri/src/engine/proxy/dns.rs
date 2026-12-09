@@ -92,7 +92,6 @@ impl Resolver {
     }
 
     async fn query_both(&self, endpoint: &str, query_a: &[u8], query_aaaa: &[u8]) -> Option<Vec<IpAddr>> {
-        // aaaa fallback for ipv6
         if let Some(ips) = self.query(endpoint, query_a).await {
             return Some(ips);
         }
@@ -130,7 +129,6 @@ impl Resolver {
     }
 
     async fn query(&self, endpoint: &str, packet: &[u8]) -> Option<Vec<IpAddr>> {
-        // rfc 8484 wire format
         let response = self
             .client
             .post(endpoint)

@@ -81,7 +81,6 @@ pub async fn install(app: AppHandle) -> Result<(), String> {
         .and_then(|p| p.0.lock().unwrap_or_else(|e| e.into_inner()).take())
         .ok_or("no update available")?;
 
-    // download before disconnect
     let mut downloaded: u64 = 0;
     let mut last_percent: Option<u8> = None;
     let bytes = match update

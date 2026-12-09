@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5
+
+- Diagnostics on Windows now warn when Chrome, Edge, Brave, Opera, Yandex Browser or Firefox uses its own Secure DNS, which skips FreeDPI and can cause "Your connection is not private" errors.
+- Added a troubleshooting entry and website FAQ for certificate errors caused by browser Secure DNS.
+
 ## 1.0.4
 
 - Added region presets for Iran, Pakistan, Egypt and Vietnam alongside Turkey and Russia, with region-aware profile ordering on Windows, macOS and Linux.

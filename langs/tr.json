@@ -118,6 +118,10 @@
         "a": "Kurulum dosyası henüz kod imzalı değil. Ek bilgi'ye, sonra Yine de çalıştır'a tıkla. macOS'ta Sistem Ayarları, Gizlilik ve Güvenlik bölümünden Yine de Aç de."
       },
       {
+        "q": "Sitelerde \"Bağlantınız gizli değil\" hatası çıkıyor, ne yapmalıyım?",
+        "a": "Tarayıcın kendi Güvenli DNS'ini kullanıyor ve FreeDPI'ı atlıyor. Tarayıcının gizlilik ayarlarından Güvenli DNS'i (DNS over HTTPS) kapat. Debug ekranı bir tarayıcıda bu açıksa seni uyarır."
+      },
+      {
         "q": "Ücretli mi?",
         "a": "Hayır. FreeDPI GPL-3.0 lisanslı, ücretsiz ve açık kaynaktır. Hesap, reklam ya da veri toplama yok."
       }

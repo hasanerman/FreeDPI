@@ -123,7 +123,6 @@ async fn serve(mut client: TcpStream, method: &Method, resolver: &Resolver, only
 }
 
 async fn relay(client: &mut TcpStream, upstream: &mut TcpStream, idle: Duration) -> io::Result<()> {
-    // drop idle connections
     let mut c2u = [0u8; 16 * 1024];
     let mut u2c = [0u8; 16 * 1024];
     let mut client_done = false;

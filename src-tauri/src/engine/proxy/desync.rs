@@ -105,7 +105,6 @@ impl Method {
                 None => (payload, Vec::new()),
             };
         };
-        // chunk around sni for large pq hellos
         let anchor = tls::sni_offset(&payload)
             .or_else(|| http_host_offset(&payload))
             .unwrap_or(0);

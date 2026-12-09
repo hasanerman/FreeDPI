@@ -96,6 +96,14 @@
     },
     {
       "@type": "Question",
+      "name": "Sitelerde \"Bağlantınız gizli değil\" hatası çıkıyor, ne yapmalıyım?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Tarayıcın kendi Güvenli DNS'ini kullanıyor ve FreeDPI'ı atlıyor. Tarayıcının gizlilik ayarlarından Güvenli DNS'i (DNS over HTTPS) kapat. Debug ekranı bir tarayıcıda bu açıksa seni uyarır."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Ücretli mi?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -175,7 +183,7 @@
     <section id="faq" class="faq">
       <div class="wrap">
         <h2>Sık sorulanlar</h2>
-        <details><summary>FreeDPI bir VPN mi?</summary><p>Hayır. Trafiğin doğrudan gerçek siteye gider. FreeDPI sadece bağlantının ilk paketini operatörün filtresinin okuyamayacağı şekilde gönderir. IP adresin değişmez, hız kaybı olmaz. VPN olmadığı için hangi sitelere girdiğini operatörden de gizlemez.</p></details><details><summary>GoodbyeDPI'dan farkı ne?</summary><p>Windows'ta FreeDPI arka planda GoodbyeDPI kullanır ama hangi .cmd dosyasını çalıştıracağını sen seçmezsin. Ayarları tek tek dener, sitelerin açıldığını kontrol eder, çalışanı tutar ve operatör engeli değiştirirse başka ayara geçer. macOS ve Linux'ta da kendi motoruyla çalışır.</p></details><details><summary>Discord hâlâ açılmıyor, ne yapayım?</summary><p>FreeDPI Bağlı yazdıktan sonra Discord'u tepsiden tamamen kapatıp yeniden aç. Yine açılmazsa Ayarlar'dan Debug modunu açıp Tanılama çalıştır'a bas. Rapor, sorunun DNS mi, operatör engeli mi, antivirüs mü yoksa Discord'un kendisi mi olduğunu söyler.</p></details><details><summary>Kaspersky kuruluyken çalışır mı?</summary><p>Hayır. Kaspersky, GoodbyeDPI'ın da kullandığı WinDivert sürücüsünü engeller. Windows'ta FreeDPI'ın çalışması için Kaspersky'nin tamamen kaldırılması gerekir; devre dışı bırakmak yetmez.</p></details><details><summary>&quot;Windows bilgisayarınızı korudu&quot; uyarısı çıkıyor.</summary><p>Kurulum dosyası henüz kod imzalı değil. Ek bilgi'ye, sonra Yine de çalıştır'a tıkla. macOS'ta Sistem Ayarları, Gizlilik ve Güvenlik bölümünden Yine de Aç de.</p></details><details><summary>Ücretli mi?</summary><p>Hayır. FreeDPI GPL-3.0 lisanslı, ücretsiz ve açık kaynaktır. Hesap, reklam ya da veri toplama yok.</p></details>
+        <details><summary>FreeDPI bir VPN mi?</summary><p>Hayır. Trafiğin doğrudan gerçek siteye gider. FreeDPI sadece bağlantının ilk paketini operatörün filtresinin okuyamayacağı şekilde gönderir. IP adresin değişmez, hız kaybı olmaz. VPN olmadığı için hangi sitelere girdiğini operatörden de gizlemez.</p></details><details><summary>GoodbyeDPI'dan farkı ne?</summary><p>Windows'ta FreeDPI arka planda GoodbyeDPI kullanır ama hangi .cmd dosyasını çalıştıracağını sen seçmezsin. Ayarları tek tek dener, sitelerin açıldığını kontrol eder, çalışanı tutar ve operatör engeli değiştirirse başka ayara geçer. macOS ve Linux'ta da kendi motoruyla çalışır.</p></details><details><summary>Discord hâlâ açılmıyor, ne yapayım?</summary><p>FreeDPI Bağlı yazdıktan sonra Discord'u tepsiden tamamen kapatıp yeniden aç. Yine açılmazsa Ayarlar'dan Debug modunu açıp Tanılama çalıştır'a bas. Rapor, sorunun DNS mi, operatör engeli mi, antivirüs mü yoksa Discord'un kendisi mi olduğunu söyler.</p></details><details><summary>Kaspersky kuruluyken çalışır mı?</summary><p>Hayır. Kaspersky, GoodbyeDPI'ın da kullandığı WinDivert sürücüsünü engeller. Windows'ta FreeDPI'ın çalışması için Kaspersky'nin tamamen kaldırılması gerekir; devre dışı bırakmak yetmez.</p></details><details><summary>&quot;Windows bilgisayarınızı korudu&quot; uyarısı çıkıyor.</summary><p>Kurulum dosyası henüz kod imzalı değil. Ek bilgi'ye, sonra Yine de çalıştır'a tıkla. macOS'ta Sistem Ayarları, Gizlilik ve Güvenlik bölümünden Yine de Aç de.</p></details><details><summary>Sitelerde &quot;Bağlantınız gizli değil&quot; hatası çıkıyor, ne yapmalıyım?</summary><p>Tarayıcın kendi Güvenli DNS'ini kullanıyor ve FreeDPI'ı atlıyor. Tarayıcının gizlilik ayarlarından Güvenli DNS'i (DNS over HTTPS) kapat. Debug ekranı bir tarayıcıda bu açıksa seni uyarır.</p></details><details><summary>Ücretli mi?</summary><p>Hayır. FreeDPI GPL-3.0 lisanslı, ücretsiz ve açık kaynaktır. Hesap, reklam ya da veri toplama yok.</p></details>
       </div>
     </section>
   </main>

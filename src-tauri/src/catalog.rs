@@ -82,7 +82,6 @@ pub fn covers(domains: &[String], host: &str) -> bool {
 
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn goodbyedpi_profiles(region: Region) -> Vec<&'static str> {
-    // fake clienthello for www.google.com
     const TURKEY: &[&str] = &[
         "-5 --wrong-seq --reverse-frag",
         "-5 --frag-by-sni --reverse-frag",

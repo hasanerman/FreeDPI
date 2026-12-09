@@ -118,6 +118,10 @@
         "a": "The installer is not code-signed yet. Click More info and then Run anyway. On macOS, open System Settings, Privacy and Security, and click Open Anyway."
       },
       {
+        "q": "Sites show \"Your connection is not private\". What now?",
+        "a": "Your browser uses its own Secure DNS and skips FreeDPI. Turn off Secure DNS (DNS over HTTPS) in your browser's privacy settings. The Debug screen warns you when a browser has it on."
+      },
+      {
         "q": "Is it free?",
         "a": "Yes. FreeDPI is free and open source under the GPL-3.0 license, with no account, ads or telemetry."
       }

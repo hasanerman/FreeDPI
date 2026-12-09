@@ -11,7 +11,6 @@ use crate::network;
 
 const STEP_TIMEOUT: Duration = Duration::from_secs(6);
 const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
-// known turkey iran and sinkhole block ips
 const BLOCK_PAGES: &[Ipv4Addr] = &[
     Ipv4Addr::new(195, 175, 254, 2),
     Ipv4Addr::new(195, 175, 254, 3),
@@ -239,6 +238,13 @@ fn network_section(ctx: &Context) -> Section {
     match other_proxy(ctx.proxy_port) {
         Some(proxy) => items.push(item(Level::Warn, format!("Another system proxy is set: {proxy}"), Some("proxy_other"))),
         None => items.push(item(Level::Ok, "No other system proxy", None)),
+    }
+    for found in crate::browsers::secure_dns() {
+        let text = match found.provider {
+            Some(provider) => format!("{} uses its own secure DNS ({provider})", found.browser),
+            None => format!("{} uses its own secure DNS", found.browser),
+        };
+        items.push(item(Level::Warn, text, Some("browser_doh")));
     }
     if !ctx.connected {
         items.push(item(Level::Info, "FreeDPI is not connected; site checks run directly", Some("not_connected")));
@@ -591,6 +597,7 @@ pub fn hint_text(code: &str) -> &'static str {
         "other_dpi" => "Another DPI tool is running. Close it, it conflicts with FreeDPI.",
         "sysproxy_missing" => "The system proxy is not set to FreeDPI. Disconnect and connect again.",
         "sysproxy_manual" => "This desktop has no system proxy. Set the proxy address in your apps.",
+        "browser_doh" => "This browser skips FreeDPI's DNS. If sites show certificate errors, turn off Secure DNS in its settings.",
         _ => "",
     }
 }
@@ -663,7 +670,7 @@ mod tests {
             "no_internet", "ipv6_on", "vpn", "proxy_other", "not_connected", "dns_failed", "dns_bogon",
             "dns_mismatch", "dns_redirect_fail", "doh_all_failed", "site_reset", "site_timeout", "site_cert", "site_refused",
             "site_closed", "site_dns", "site_error", "site_other", "dpi_confirmed", "both_fail", "engine_down",
-            "windivert_missing", "kaspersky", "other_dpi", "sysproxy_missing", "sysproxy_manual",
+            "windivert_missing", "kaspersky", "other_dpi", "sysproxy_missing", "sysproxy_manual", "browser_doh",
         ] {
             assert!(!hint_text(code).is_empty(), "{code}");
         }
