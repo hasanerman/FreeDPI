@@ -407,6 +407,102 @@ async fn https(url: &str, proxy: Option<u16>) -> Attempt {
     }
 }
 
+const PUBLIC_CAS: &[&str] = &[
+    "let's encrypt", "isrg", "digicert", "google trust services", "cloudflare", "sectigo", "comodo", "globalsign",
+    "amazon", "microsoft", "entrust", "godaddy", "starfield", "identrust", "certum", "buypass", "ssl.com", "zerossl",
+    "apple", "harica", "actalis", "quovadis", "telia", "baltimore", "geotrust", "thawte", "rapidssl", "usertrust",
+    "certainly", "e-tugra", "turktrust", "kamu sm", "tubitak", "trustasia", "wotrus", "swisssign", "d-trust",
+];
+
+fn der(input: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+    let (&tag, rest) = input.split_first()?;
+    let (&first, mut rest) = rest.split_first()?;
+    let len = if first < 0x80 {
+        first as usize
+    } else {
+        let count = (first & 0x7f) as usize;
+        if count == 0 || count > 4 || rest.len() < count {
+            return None;
+        }
+        let len = rest[..count].iter().fold(0usize, |acc, b| (acc << 8) | *b as usize);
+        rest = &rest[count..];
+        len
+    };
+    (rest.len() >= len).then(|| (tag, &rest[..len], &rest[len..]))
+}
+
+fn issuer(cert: &[u8]) -> Option<String> {
+    let (_, certificate, _) = der(cert)?;
+    let (_, mut tbs, _) = der(certificate)?;
+    let (tag, _, rest) = der(tbs)?;
+    if tag == 0xa0 {
+        tbs = rest;
+    }
+    let (_, _, rest) = der(tbs)?;
+    let (_, _, rest) = der(rest)?;
+    let (_, mut names, _) = der(rest)?;
+    let (mut org, mut common) = (None, None);
+    while let Some((_, set, next)) = der(names) {
+        names = next;
+        let Some((_, pair, _)) = der(set) else { continue };
+        let Some((_, oid, value)) = der(pair) else { continue };
+        let Some((_, text, _)) = der(value) else { continue };
+        let text = String::from_utf8_lossy(text).trim().to_string();
+        match oid {
+            [0x55, 0x04, 0x0a] => org = Some(text),
+            [0x55, 0x04, 0x03] => common = Some(text),
+            _ => {}
+        }
+    }
+    match (org, common) {
+        (Some(o), Some(c)) if o != c => Some(format!("{o} ({c})")),
+        (Some(o), _) => Some(o),
+        (None, c) => c,
+    }
+}
+
+async fn certificate_issuer(url: &str, proxy: Option<u16>) -> Option<String> {
+    let builder = reqwest::Client::builder()
+        .timeout(HTTP_TIMEOUT)
+        .connect_timeout(STEP_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
+        .tls_danger_accept_invalid_certs(true)
+        .tls_info(true);
+    let builder = match proxy.and_then(|port| reqwest::Proxy::all(format!("http://127.0.0.1:{port}")).ok()) {
+        Some(p) => builder.proxy(p),
+        None => builder.no_proxy(),
+    };
+    let response = builder.build().ok()?.head(url).send().await.ok()?;
+    let info = response.extensions().get::<reqwest::tls::TlsInfo>()?;
+    issuer(info.peer_certificate()?)
+}
+
+async fn inspection_section(ctx: &Context) -> Vec<Item> {
+    let mut urls: Vec<&str> = ctx.urls.iter().take(1).map(String::as_str).collect();
+    urls.extend(["https://github.com/", "https://www.cloudflare.com/"]);
+    let mut found = None;
+    for url in urls {
+        found = certificate_issuer(url, None).await;
+        if found.is_none() {
+            if let Some(port) = ctx.proxy_port {
+                found = certificate_issuer(url, Some(port)).await;
+            }
+        }
+        if found.is_some() {
+            break;
+        }
+    }
+    let Some(found) = found else {
+        return vec![item(Level::Info, "Could not read the site certificate to check for traffic inspection", None)];
+    };
+    let lower = found.to_ascii_lowercase();
+    if PUBLIC_CAS.iter().any(|ca| lower.contains(ca)) {
+        vec![item(Level::Ok, format!("Secure connections are not inspected (certificate by {found})"), None)]
+    } else {
+        vec![item(Level::Fail, format!("Secure connections are decrypted and inspected (certificate by {found})"), Some("tls_inspection"))]
+    }
+}
+
 async fn reachable_any(ips: &[IpAddr]) -> bool {
     let mut set = tokio::task::JoinSet::new();
     for ip in ips.iter().copied().take(6) {
@@ -606,8 +702,8 @@ pub fn hint_text(code: &str) -> &'static str {
         "dns_failed" => "DNS could not find this address.",
         "dns_bogon" => "Your provider's DNS returned a fake or empty address: DNS blocking.",
         "dns_mismatch" => "Your provider's DNS and secure DNS disagree. Normal for some CDNs, but it can also be DNS blocking.",
-        "dns_redirect_fail" => "The DNS server FreeDPI uses on Windows cannot be reached.",
-        "doh_all_failed" => "All secure DNS servers were blocked or unreachable, so FreeDPI fell back to your provider's DNS.",
+        "dns_redirect_fail" => "The DNS server FreeDPI uses on Windows cannot be reached. School and workplace networks often block it: choose System DNS under Settings > Advanced.",
+        "doh_all_failed" => "All secure DNS servers were blocked or unreachable, so FreeDPI fell back to your network's DNS. School and workplace networks often do this.",
         "site_reset" => "The connection was reset: most likely DPI blocking.",
         "site_timeout" => "Timed out: packets are dropped or the site is slow.",
         "site_cert" => "Certificate error: something sits in between (antivirus or provider).",
@@ -624,6 +720,7 @@ pub fn hint_text(code: &str) -> &'static str {
         "other_dpi" => "Another DPI tool is running. Close it, it conflicts with FreeDPI.",
         "sysproxy_missing" => "The system proxy is not set to FreeDPI. Disconnect and connect again.",
         "sysproxy_manual" => "This desktop has no system proxy. Set the proxy address in your apps.",
+        "tls_inspection" => "Secure connections are decrypted and read, either by this network (often a school or workplace firewall) or by an antivirus on this computer. Splitting packets hides nothing from it, so FreeDPI cannot work while this is on.",
         "ip_block" => "Every address of this site is unreachable: it is blocked by IP address. FreeDPI cannot bypass IP blocking; only a VPN or proxy server abroad can.",
         "ip_block_cdn" => "This site's addresses are blocked by IP. On macOS and Linux FreeDPI tries other Cloudflare addresses, which helps when only some of them are blocked.",
         "browser_doh" => "This browser skips FreeDPI's DNS. If sites show certificate errors, turn off Secure DNS in its settings.",
@@ -657,12 +754,14 @@ fn render(sections: &[Section]) -> String {
 
 pub async fn run(ctx: Context) -> Report {
     let names = hosts(&ctx.urls);
-    let network = network_section(&ctx);
-    let (dns, sites, engine) = tokio::join!(
+    let mut network = network_section(&ctx);
+    let (inspection, dns, sites, engine) = tokio::join!(
+        inspection_section(&ctx),
         dns_section(&names, &ctx.custom_doh, &ctx.windows_dns),
         sites_section(&ctx),
         engine_section(&ctx)
     );
+    network.items.extend(inspection);
     let sections = vec![network, dns, sites, engine, history_section(&ctx)];
     let text = render(&sections);
     Report { sections, text }
@@ -694,12 +793,47 @@ mod tests {
     }
 
     #[test]
+    fn reads_certificate_issuer() {
+        let name = |oid: &[u8], text: &str| {
+            let mut value = vec![0x0c, text.len() as u8];
+            value.extend_from_slice(text.as_bytes());
+            let mut pair = vec![0x06, oid.len() as u8];
+            pair.extend_from_slice(oid);
+            pair.extend(value);
+            let mut seq = vec![0x30, pair.len() as u8];
+            seq.extend(pair);
+            let mut set = vec![0x31, seq.len() as u8];
+            set.extend(seq);
+            set
+        };
+        let mut names = name(&[0x55, 0x04, 0x0a], "Fortinet");
+        names.extend(name(&[0x55, 0x04, 0x03], "FortiGate CA"));
+        let mut issuer_seq = vec![0x30, names.len() as u8];
+        issuer_seq.extend(names);
+        let mut tbs_body = vec![0xa0, 0x03, 0x02, 0x01, 0x02, 0x02, 0x01, 0x01, 0x30, 0x00];
+        tbs_body.extend(issuer_seq);
+        let mut tbs = vec![0x30, tbs_body.len() as u8];
+        tbs.extend(tbs_body);
+        let mut cert = vec![0x30, tbs.len() as u8];
+        cert.extend(tbs);
+        assert_eq!(issuer(&cert).as_deref(), Some("Fortinet (FortiGate CA)"));
+    }
+
+    #[tokio::test]
+    #[ignore]
+    async fn reads_real_issuer() {
+        let found = certificate_issuer("https://github.com/", None).await;
+        println!("{found:?}");
+        assert!(found.is_some());
+    }
+
+    #[test]
     fn every_hint_has_text() {
         for code in [
             "no_internet", "ipv6_on", "vpn", "proxy_other", "not_connected", "dns_failed", "dns_bogon",
             "dns_mismatch", "dns_redirect_fail", "doh_all_failed", "site_reset", "site_timeout", "site_cert", "site_refused",
             "site_closed", "site_dns", "site_error", "site_other", "dpi_confirmed", "both_fail", "engine_down",
-            "windivert_missing", "kaspersky", "other_dpi", "sysproxy_missing", "sysproxy_manual", "browser_doh", "ip_block", "ip_block_cdn",
+            "windivert_missing", "kaspersky", "other_dpi", "sysproxy_missing", "sysproxy_manual", "browser_doh", "ip_block", "ip_block_cdn", "tls_inspection",
         ] {
             assert!(!hint_text(code).is_empty(), "{code}");
         }

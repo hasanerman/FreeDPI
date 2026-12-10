@@ -224,6 +224,14 @@ FreeDPI is not a VPN. It does not hide your IP address or encrypt your traffic b
 
 **Windows: "Your connection is not private" (`NET::ERR_CERT_AUTHORITY_INVALID`) on a site that should open.** Your browser uses its own Secure DNS, which skips FreeDPI. Turn it off: in Chrome, Edge or Brave open **Settings > Privacy and security > Security > Use secure DNS**; in Firefox open **Settings > Privacy & Security > DNS over HTTPS** and choose **Off**. Run diagnostics shows a warning when a browser has it on.
 
+**School or workplace networks.** These usually sit behind a firewall (FortiGate, Sophos, Palo Alto and similar) that is stricter than an internet provider. Run diagnostics on that network and look for:
+- *Secure connections are decrypted and inspected*: the network (or an antivirus) reads your HTTPS traffic. FreeDPI cannot work there.
+- *All secure DNS servers were blocked* or *the DNS server FreeDPI uses on Windows cannot be reached*: choose **System DNS** under **Settings > Advanced** and connect again.
+- *Blocked by IP address*: the network only lets approved sites through. FreeDPI cannot help.
+- Otherwise try **Test all settings** and a **Custom setting**. On Windows you also need administrator rights, which school computers often do not give.
+
+Whether you use FreeDPI on a network you do not own is your decision; it may break that network's rules.
+
 **macOS: a site opens in the browser but not in an app.** The app was probably started before FreeDPI connected. Quit the app and open it again.
 
 **macOS or Linux: no internet after FreeDPI was force-killed.** Opening FreeDPI again resets the system proxy automatically. If you need to reset it manually (for example after `kill -9`):

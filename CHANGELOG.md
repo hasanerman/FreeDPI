@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.8
+
+- Diagnostics now check whether secure connections are decrypted and inspected (common on school and workplace firewalls, and by some antivirus software) and name who issued the certificate, since FreeDPI cannot work on such networks.
+- Clearer DNS hints for school and workplace networks, and a README section on them.
+
 ## 1.0.7
 
 - After a few successful connections, FreeDPI asks once whether you would like to star the project on GitHub. "Maybe later" asks again in a week, and "Don't show again" turns it off for good.
