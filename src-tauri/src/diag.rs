@@ -478,6 +478,13 @@ async fn certificate_issuer(url: &str, proxy: Option<u16>) -> Option<String> {
 }
 
 async fn inspection_section(ctx: &Context) -> Vec<Item> {
+    let (portal, time, mut inspection) = tokio::join!(captive_portal(), clock(), certificate_check(ctx));
+    let mut items: Vec<Item> = portal.into_iter().chain(time).collect();
+    items.append(&mut inspection);
+    items
+}
+
+async fn certificate_check(ctx: &Context) -> Vec<Item> {
     let mut urls: Vec<&str> = ctx.urls.iter().take(1).map(String::as_str).collect();
     urls.extend(["https://github.com/", "https://www.cloudflare.com/"]);
     let mut found = None;
@@ -501,6 +508,56 @@ async fn inspection_section(ctx: &Context) -> Vec<Item> {
     } else {
         vec![item(Level::Fail, format!("Secure connections are decrypted and inspected (certificate by {found})"), Some("tls_inspection"))]
     }
+}
+
+fn insecure_client() -> Option<reqwest::Client> {
+    reqwest::Client::builder()
+        .timeout(STEP_TIMEOUT)
+        .connect_timeout(STEP_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
+        .tls_danger_accept_invalid_certs(true)
+        .no_proxy()
+        .build()
+        .ok()
+}
+
+async fn captive_portal() -> Option<Item> {
+    let response = insecure_client()?.get("http://connectivitycheck.gstatic.com/generate_204").send().await.ok()?;
+    let status = response.status();
+    if status.as_u16() == 204 {
+        return Some(item(Level::Ok, "No sign-in page in the way", None));
+    }
+    let target = response
+        .headers()
+        .get(reqwest::header::LOCATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| reqwest::Url::parse(v).ok())
+        .and_then(|u| u.host_str().map(String::from));
+    let text = match target {
+        Some(host) => format!("This network sends you to a sign-in page ({host})"),
+        None => format!("This network answers with its own page (HTTP {})", status.as_u16()),
+    };
+    Some(item(Level::Fail, text, Some("captive_portal")))
+}
+
+fn trace_time(body: &str) -> Option<u64> {
+    body.lines()
+        .find_map(|l| l.strip_prefix("ts="))
+        .and_then(|v| v.split('.').next())
+        .and_then(|v| v.parse().ok())
+}
+
+async fn clock() -> Option<Item> {
+    let body = insecure_client()?.get("https://1.1.1.1/cdn-cgi/trace").send().await.ok()?.text().await.ok()?;
+    let server = trace_time(&body)?;
+    let local = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    let skew = local.abs_diff(server);
+    if skew <= 300 {
+        return Some(item(Level::Ok, "System clock is correct", None));
+    }
+    let minutes = skew / 60;
+    let ahead = if local > server { "ahead" } else { "behind" };
+    Some(item(Level::Fail, format!("System clock is {minutes} minutes {ahead}"), Some("clock_wrong")))
 }
 
 async fn reachable_any(ips: &[IpAddr]) -> bool {
@@ -603,6 +660,9 @@ async fn sites_section(ctx: &Context) -> Section {
         if let Ok(mut result) = handle.await {
             items.append(&mut result);
         }
+    }
+    if !ctx.connected && items.iter().any(|i| i.level == Level::Fail) {
+        items.push(item(Level::Info, "Diagnostics ran while FreeDPI was off", Some("run_connected")));
     }
     Section { id: "sites", items }
 }
@@ -720,6 +780,9 @@ pub fn hint_text(code: &str) -> &'static str {
         "other_dpi" => "Another DPI tool is running. Close it, it conflicts with FreeDPI.",
         "sysproxy_missing" => "The system proxy is not set to FreeDPI. Disconnect and connect again.",
         "sysproxy_manual" => "This desktop has no system proxy. Set the proxy address in your apps.",
+        "captive_portal" => "Sign in to this Wi-Fi in your browser first (school, hotel or café networks). Nothing works until you do.",
+        "clock_wrong" => "Your computer's clock is wrong, so secure sites fail with certificate errors. Turn on automatic date and time.",
+        "run_connected" => "Some sites failed while FreeDPI was off. Connect and run diagnostics again to see whether FreeDPI fixes them.",
         "tls_inspection" => "Secure connections are decrypted and read, either by this network (often a school or workplace firewall) or by an antivirus on this computer. Splitting packets hides nothing from it, so FreeDPI cannot work while this is on.",
         "ip_block" => "Every address of this site is unreachable: it is blocked by IP address. FreeDPI cannot bypass IP blocking; only a VPN or proxy server abroad can.",
         "ip_block_cdn" => "This site's addresses are blocked by IP. On macOS and Linux FreeDPI tries other Cloudflare addresses, which helps when only some of them are blocked.",
@@ -793,6 +856,16 @@ mod tests {
     }
 
     #[test]
+    fn reads_trace_time() {
+        assert_eq!(trace_time("fl=1
+ts=1733822222.123
+visit_scheme=https
+"), Some(1733822222));
+        assert_eq!(trace_time("fl=1
+"), None);
+    }
+
+    #[test]
     fn reads_certificate_issuer() {
         let name = |oid: &[u8], text: &str| {
             let mut value = vec![0x0c, text.len() as u8];
@@ -821,6 +894,16 @@ mod tests {
 
     #[tokio::test]
     #[ignore]
+    async fn checks_portal_and_clock() {
+        let portal = captive_portal().await.unwrap();
+        let time = clock().await.unwrap();
+        println!("{} / {}", portal.text, time.text);
+        assert_eq!(portal.level, Level::Ok);
+        assert_eq!(time.level, Level::Ok);
+    }
+
+    #[tokio::test]
+    #[ignore]
     async fn reads_real_issuer() {
         let found = certificate_issuer("https://github.com/", None).await;
         println!("{found:?}");
@@ -833,7 +916,7 @@ mod tests {
             "no_internet", "ipv6_on", "vpn", "proxy_other", "not_connected", "dns_failed", "dns_bogon",
             "dns_mismatch", "dns_redirect_fail", "doh_all_failed", "site_reset", "site_timeout", "site_cert", "site_refused",
             "site_closed", "site_dns", "site_error", "site_other", "dpi_confirmed", "both_fail", "engine_down",
-            "windivert_missing", "kaspersky", "other_dpi", "sysproxy_missing", "sysproxy_manual", "browser_doh", "ip_block", "ip_block_cdn", "tls_inspection",
+            "windivert_missing", "kaspersky", "other_dpi", "sysproxy_missing", "sysproxy_manual", "browser_doh", "ip_block", "ip_block_cdn", "tls_inspection", "captive_portal", "clock_wrong", "run_connected",
         ] {
             assert!(!hint_text(code).is_empty(), "{code}");
         }

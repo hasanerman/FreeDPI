@@ -3,6 +3,8 @@
 ## 1.0.8
 
 - Diagnostics now check whether secure connections are decrypted and inspected (common on school and workplace firewalls, and by some antivirus software) and name who issued the certificate, since FreeDPI cannot work on such networks.
+- Diagnostics now detect a Wi-Fi sign-in page (school, hotel or café networks) and a wrong system clock, both of which make every site fail.
+- Diagnostics run while FreeDPI is off now suggest connecting and running them again.
 - Clearer DNS hints for school and workplace networks, and a README section on them.
 
 ## 1.0.7

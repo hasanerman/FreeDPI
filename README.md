@@ -228,6 +228,8 @@ FreeDPI is not a VPN. It does not hide your IP address or encrypt your traffic b
 - *Secure connections are decrypted and inspected*: the network (or an antivirus) reads your HTTPS traffic. FreeDPI cannot work there.
 - *All secure DNS servers were blocked* or *the DNS server FreeDPI uses on Windows cannot be reached*: choose **System DNS** under **Settings > Advanced** and connect again.
 - *Blocked by IP address*: the network only lets approved sites through. FreeDPI cannot help.
+- *This network sends you to a sign-in page*: log in to the Wi-Fi in your browser first.
+- *System clock is wrong*: turn on automatic date and time; a wrong clock breaks every secure site.
 - Otherwise try **Test all settings** and a **Custom setting**. On Windows you also need administrator rights, which school computers often do not give.
 
 Whether you use FreeDPI on a network you do not own is your decision; it may break that network's rules.
