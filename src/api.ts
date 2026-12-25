@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-import type { Backend, Settings, Status, TrialProgress, UpdateInfo } from "./types";
+import type { Backend, Safety, Settings, Status, TrialProgress, UpdateInfo } from "./types";
 
 function tauriBackend(): Backend {
   return {
@@ -18,6 +18,11 @@ function tauriBackend(): Backend {
     ping: () => invoke("ping"),
     runDiagnostics: () => invoke("run_diagnostics"),
     testAll: () => invoke("test_all"),
+    checkSafety: () => invoke("check_safety"),
+    openSafetyHelp: () => invoke("open_safety_help"),
+    onSafety: (handler) => {
+      void listen<Safety>("safety", (event) => handler(event.payload));
+    },
     onTrial: (handler) => {
       void listen<TrialProgress>("trial", (event) => handler(event.payload));
     },

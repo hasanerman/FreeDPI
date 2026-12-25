@@ -15,6 +15,15 @@ export interface Status {
   since?: number | null;
   port?: number | null;
   manualProxy?: boolean;
+  skipped?: string[];
+  dnsFallback?: string | null;
+}
+
+export type SafetyProfile = "off" | "family" | "games" | "child" | "unknown";
+
+export interface Safety {
+  profile: SafetyProfile | null;
+  udpCut: boolean | null;
 }
 
 export interface Settings {
@@ -84,6 +93,7 @@ export interface TargetInfo {
 export interface Snapshot {
   status: Status;
   settings: Settings;
+  safety: Safety;
   targets: TargetInfo[];
   platform: string;
   version: string;
@@ -108,6 +118,9 @@ export interface Backend {
   ping(): Promise<number | null>;
   runDiagnostics(): Promise<DiagReport>;
   testAll(): Promise<Trial[]>;
+  checkSafety(): Promise<Safety>;
+  openSafetyHelp(): Promise<void>;
+  onSafety(handler: (safety: Safety) => void): void;
   onTrial(handler: (progress: TrialProgress) => void): void;
   getLogs(): Promise<string[]>;
   clearLogs(): Promise<void>;
