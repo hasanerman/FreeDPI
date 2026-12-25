@@ -235,6 +235,8 @@ FreeDPI is not a VPN. It does not hide your IP address or encrypt your traffic b
 
 The UDP test only covers UDP in general. If it passes and one game still disconnects, that game's server or port may be blocked on its own.
 
+**The same error with Secure DNS off.** Some providers answer blocked names with the address of their own block page, whose certificate is not valid. If the browser asked while FreeDPI was off or reconnecting, it can keep that answer for several minutes. Open `chrome://net-internals/#dns` and press **Clear host cache**, then `chrome://net-internals/#sockets` and press **Flush socket pools**, or restart the browser completely. Do not click through the warning. Connecting FreeDPI before you open the browser avoids it.
+
 **School or workplace networks.** These usually sit behind a firewall (FortiGate, Sophos, Palo Alto and similar) that is stricter than an internet provider. Run diagnostics on that network and look for:
 - *Secure connections are decrypted and inspected*: the network (or an antivirus) reads your HTTPS traffic. FreeDPI cannot work there.
 - *All secure DNS servers were blocked* or *the DNS server FreeDPI uses on Windows cannot be reached*: choose **System DNS** under **Settings > Advanced** and connect again.
