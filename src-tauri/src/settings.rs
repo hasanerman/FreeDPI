@@ -116,6 +116,10 @@ impl Settings {
         true
     }
 
+    pub fn in_turkey(&self) -> bool {
+        self.region == Region::Turkey || (self.region == Region::Auto && self.language == "tr")
+    }
+
     pub fn set_language(&mut self, lang: &str) {
         let lang = lang.to_ascii_lowercase();
         self.language = if lang.starts_with("tr") {
@@ -185,6 +189,19 @@ pub fn normalize_windows_dns(input: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn checks_safe_internet_only_in_turkey() {
+        let mut settings = Settings::default();
+        assert!(!settings.in_turkey());
+        settings.set_language("tr");
+        assert!(settings.in_turkey());
+        settings.region = Region::Russia;
+        assert!(!settings.in_turkey());
+        settings.set_language("en");
+        settings.region = Region::Turkey;
+        assert!(settings.in_turkey());
+    }
 
     #[test]
     fn adds_sites_once() {
