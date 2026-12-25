@@ -131,15 +131,16 @@ impl Method {
         if cuts.is_empty() {
             return stream.write_all(&payload).await;
         }
+        let disorder = self.disorder && stream.peer_addr().is_ok_and(|peer| peer.is_ipv4());
         let ttl = stream.ttl().unwrap_or(DEFAULT_TTL);
         let mut start = 0;
         for (idx, end) in cuts.into_iter().chain(std::iter::once(payload.len())).enumerate() {
-            if idx == 0 && self.disorder {
+            if idx == 0 && disorder {
                 stream.set_ttl(1)?;
             }
             stream.write_all(&payload[start..end]).await?;
             stream.flush().await?;
-            if idx == 0 && self.disorder {
+            if idx == 0 && disorder {
                 tokio::time::sleep(Duration::from_millis(5)).await;
                 stream.set_ttl(ttl)?;
             }
