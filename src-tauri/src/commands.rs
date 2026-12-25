@@ -4,7 +4,7 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use crate::catalog;
-use crate::controller::{Controller, Status};
+use crate::controller::{Controller, Safety, Status};
 use crate::settings::{Preferences, Settings};
 use crate::updater;
 
@@ -22,6 +22,7 @@ pub struct TargetInfo {
 pub struct Snapshot {
     status: Status,
     settings: Settings,
+    safety: Safety,
     targets: Vec<TargetInfo>,
     platform: &'static str,
     version: &'static str,
@@ -45,7 +46,7 @@ pub fn diagnostics(controller: Ctl<'_>) -> String {
 
 #[tauri::command]
 pub async fn open_discord(controller: Ctl<'_>) -> Result<(), String> {
-    let port = controller.proxy_port().await.ok_or("not_connected")?;
+    let port = controller.proxy_port().ok_or("not_connected")?;
     tokio::task::spawn_blocking(move || crate::apps::relaunch_discord(port))
         .await
         .map_err(|e| e.to_string())?
@@ -62,6 +63,7 @@ pub fn init(language: String, app: AppHandle, controller: Ctl<'_>) -> Snapshot {
     Snapshot {
         status: controller.status(),
         settings: controller.settings(),
+        safety: controller.safety(),
         targets: catalog::TARGETS.iter().map(|t| TargetInfo { id: t.id, name: t.name }).collect(),
         platform: std::env::consts::OS,
         version: env!("CARGO_PKG_VERSION"),
@@ -156,4 +158,14 @@ pub async fn quit(app: AppHandle, controller: Ctl<'_>) -> Result<(), String> {
 #[tauri::command]
 pub async fn test_all(controller: Ctl<'_>) -> Result<Vec<crate::controller::Trial>, String> {
     controller.test_all().await
+}
+
+#[tauri::command]
+pub async fn check_safety(controller: Ctl<'_>) -> Result<Safety, String> {
+    Ok(controller.check_safety().await)
+}
+
+#[tauri::command]
+pub fn open_safety_help() -> Result<(), String> {
+    crate::apps::open_url("https://www.guvenlinet.org.tr/basvuru")
 }

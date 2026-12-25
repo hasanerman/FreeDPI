@@ -13,6 +13,7 @@ mod log;
 mod network;
 mod notify;
 mod probe;
+mod safenet;
 mod settings;
 mod system;
 mod tray;
@@ -93,6 +94,8 @@ fn main() {
             commands::report_issue,
             commands::diagnostics,
             commands::test_all,
+            commands::check_safety,
+            commands::open_safety_help,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start FreeDPI");
