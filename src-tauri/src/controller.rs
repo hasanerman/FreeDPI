@@ -119,6 +119,7 @@ pub struct Controller {
     session: AsyncMutex<Option<Running>>,
     cancel: Mutex<Option<watch::Sender<bool>>>,
     failures: Mutex<u32>,
+    partial_failures: Mutex<u32>,
     demoted: Mutex<Option<String>>,
     recovering: Mutex<bool>,
     wanted: Mutex<bool>,
@@ -130,11 +131,20 @@ pub struct Controller {
 }
 
 const MAX_FAILURES: u32 = 2;
+const MAX_PARTIAL_FAILURES: u32 = 6;
 const SAFETY_RECHECK: Duration = Duration::from_secs(10 * 60);
 const SAFETY_LIMIT: Duration = Duration::from_secs(5);
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn allowed_failures(partial: bool, limit: u32) -> u32 {
+    if partial {
+        MAX_PARTIAL_FAILURES
+    } else {
+        limit
+    }
 }
 
 async fn cancellable<F: Future>(cancel: &mut watch::Receiver<bool>, future: F) -> Option<F::Output> {
@@ -164,6 +174,7 @@ impl Controller {
             session: AsyncMutex::new(None),
             cancel: Mutex::new(None),
             failures: Mutex::new(0),
+            partial_failures: Mutex::new(0),
             demoted: Mutex::new(None),
             recovering: Mutex::new(false),
             wanted: Mutex::new(false),
@@ -552,6 +563,7 @@ impl Controller {
     async fn check(&self, limit: u32) {
         if self.status().phase != Phase::On {
             *lock(&self.failures) = 0;
+            *lock(&self.partial_failures) = 0;
             return;
         }
         if !network::online() {
@@ -565,6 +577,7 @@ impl Controller {
             if !network::internet().await {
                 log::warn("the internet is down, keeping the current setting");
                 *lock(&self.failures) = 0;
+                *lock(&self.partial_failures) = 0;
                 return;
             }
             if results.contains(&true) {
@@ -577,18 +590,23 @@ impl Controller {
         if self.status().phase != Phase::On {
             return;
         }
-        {
-            let mut failures = lock(&self.failures);
-            if ok {
-                *failures = 0;
-                if settings.debug {
-                    log::write("health check ok");
-                }
-                return;
+        let partial = results.contains(&true);
+        if ok || partial {
+            *lock(&self.failures) = 0;
+        }
+        if ok {
+            *lock(&self.partial_failures) = 0;
+            if settings.debug {
+                log::write("health check ok");
             }
+            return;
+        }
+        let allowed = allowed_failures(partial, limit);
+        {
+            let mut failures = lock(if partial { &self.partial_failures } else { &self.failures });
             *failures += 1;
-            log::warn(format!("health check failed ({}/{limit})", *failures));
-            if *failures < limit {
+            log::warn(format!("health check failed ({}/{allowed})", *failures));
+            if *failures < allowed {
                 return;
             }
             *failures = 0;
@@ -746,7 +764,7 @@ impl Controller {
         ));
         self.engine.prepare().await.map_err(Stop::Failed)?;
 
-        let check_safety = settings.in_turkey() && self.safety().profile.is_none();
+        let check_safety = !*lock(&self.recovering) && settings.in_turkey() && self.safety().profile.is_none();
         let before = cancellable(cancel, async {
             tokio::join!(probe::choose_dns(&settings.windows_dns), async {
                 if check_safety {
@@ -867,6 +885,13 @@ impl Controller {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_flaky_site_gets_more_patience() {
+        assert_eq!(allowed_failures(false, MAX_FAILURES), 2);
+        assert_eq!(allowed_failures(false, 1), 1);
+        assert_eq!(allowed_failures(true, 1), 6);
+    }
 
     #[tokio::test]
     async fn disconnect_while_connecting_ends_off() {
