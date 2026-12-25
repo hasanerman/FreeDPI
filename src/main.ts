@@ -1,12 +1,13 @@
 import { createBackend } from "./api";
 import { format, languages, resolveLanguage, strings } from "./i18n";
-import type { Backend, DiagReport, Language, Preferences, Region, Settings, Snapshot, Status, Trial, TrialProgress, UpdateInfo, WindowsDns } from "./types";
+import type { Backend, DiagReport, Language, Preferences, Region, Safety, Settings, Snapshot, Status, Trial, TrialProgress, UpdateInfo, WindowsDns } from "./types";
 
 const REGIONS: Region[] = ["auto", "turkey", "russia", "iran", "pakistan", "egypt", "vietnam", "other"];
 const WINDOWS_DNS: WindowsDns[] = ["yandex", "cloudflare", "quad9", "adguard", "system"];
 const THEMES = ["system", "light", "dark"] as const;
 type Theme = (typeof THEMES)[number];
 const THEME_KEY = "freedpi-theme";
+const SAFETY_KEY = "freedpi-safety-hidden";
 const STAR_KEY = "freedpi-star";
 const STAR_AFTER = 3;
 const STAR_LATER_DAYS = 7;
@@ -23,6 +24,14 @@ const ui = {
   detail: byId("status-detail"),
   profile: byId("status-profile"),
   proxy: byId("status-proxy"),
+  notes: byId("status-notes"),
+  toast: byId("toast"),
+  safety: byId("safety"),
+  safetyTitle: byId("safety-title"),
+  safetyText: byId("safety-text"),
+  safetyHelp: byId<HTMLButtonElement>("btn-safety-help"),
+  safetyCheck: byId<HTMLButtonElement>("btn-safety-check"),
+  safetyHide: byId<HTMLButtonElement>("btn-safety-hide"),
   discord: byId<HTMLButtonElement>("btn-discord"),
   autostartLabel: byId("lbl-autostart"),
   autostart: byId<HTMLInputElement>("chk-autostart"),
@@ -130,7 +139,7 @@ async function measurePing() {
     pingMs = null;
     return;
   }
-  if (pinging) return;
+  if (pinging || document.hidden) return;
   pinging = true;
   try {
     pingMs = await backend.ping();
@@ -172,9 +181,11 @@ function renderLogs() {
 function renderTrials() {
   const s = text();
   ui.testAll.textContent = trialProgress
-    ? s.testRunning.replace("{step}", String(trialProgress.step)).replace("{total}", String(trialProgress.total))
+    ? trialProgress.total > 0
+      ? format(s.testRunning, { ...trialProgress })
+      : s.detail.preparing
     : s.testAll;
-  ui.testAll.disabled = trialProgress !== null;
+  ui.testAll.title = trialProgress ? s.testStop : "";
   ui.trials.hidden = trials === null;
   if (!trials) return;
   const fastest = trials.filter((t) => t.ok).sort((a, b) => (a.ms ?? 0) - (b.ms ?? 0))[0];
@@ -192,7 +203,7 @@ function renderTrials() {
     if (trial === fastest) {
       const note = document.createElement("div");
       note.className = "diag-hint";
-      note.textContent = s.testBest;
+      note.textContent = settings.customProfile && !trial.custom ? s.testBestAfterCustom : s.testBest;
       body.append(note);
     }
     row.append(dot, body);
@@ -280,6 +291,9 @@ let backend: Backend;
 let snapshot: Snapshot;
 let status: Status;
 let settings: Settings;
+let safety: Safety = { profile: null, udpCut: null };
+let safetyChecking = false;
+let safetyHidden = localStorage.getItem(SAFETY_KEY) !== null;
 let update: UpdateInfo | null = null;
 let updating = false;
 let updateFailed = false;
@@ -361,6 +375,13 @@ function renderStatus() {
   ui.proxy.textContent = showProxy
     ? format(showManualProxy ? s.manualProxyHint : s.proxyHint, { address: `127.0.0.1:${status.port}` })
     : "";
+  const notes: string[] = [];
+  if (status.phase === "on" && status.skipped?.length) notes.push(format(s.skippedSites, { sites: status.skipped.join(", ") }));
+  if (status.phase === "on" && status.dnsFallback) {
+    notes.push(format(s.dnsFallback, { dns: s.windowsDnsOptions[status.dnsFallback as WindowsDns] ?? status.dnsFallback }));
+  }
+  ui.notes.hidden = notes.length === 0;
+  ui.notes.textContent = notes.join(" ");
   ui.discord.textContent = s.openDiscord;
   ui.power.setAttribute("aria-busy", String(status.phase === "connecting" || status.phase === "stopping"));
 }
@@ -543,7 +564,32 @@ function renderUpdate() {
   ui.updateNotes.hidden = notes === "" || updating;
 }
 
+function renderSafety() {
+  const s = text();
+  const profile = safety.profile;
+  const on = profile === "family" || profile === "games" || profile === "child";
+  ui.safety.hidden = !on || safetyHidden;
+  ui.app.toggleAttribute("data-safety", !ui.safety.hidden);
+  if (!on) return;
+  ui.safetyTitle.textContent = s.safetyTitle;
+  ui.safetyText.textContent = safety.udpCut ? s.safetyCut : profile === "family" ? s.safetyFamily : profile === "games" ? s.safetyGames : s.safetyChild;
+  ui.safetyHelp.textContent = s.safetyHelp;
+  ui.safetyCheck.textContent = safetyChecking ? s.diagRunning : s.safetyCheck;
+  ui.safetyCheck.disabled = safetyChecking;
+  ui.safetyHide.textContent = s.safetyHide;
+}
+
+function setSafety(next: Safety) {
+  safety = next;
+  if (safety.profile === "off" && safetyHidden) {
+    safetyHidden = false;
+    localStorage.removeItem(SAFETY_KEY);
+  }
+  renderSafety();
+}
+
 function render() {
+  renderSafety();
   renderSettings();
   renderStatus();
   renderUpdate();
@@ -552,8 +598,11 @@ function render() {
 function flash(message: string) {
   flashMessage = message;
   window.clearTimeout(flashTimer);
+  ui.toast.textContent = message;
+  ui.toast.hidden = !ui.sheet.classList.contains("open");
   flashTimer = window.setTimeout(() => {
     flashMessage = "";
+    ui.toast.hidden = true;
     renderStatus();
   }, 4000);
   renderStatus();
@@ -702,6 +751,26 @@ function bind() {
     render();
   });
 
+  ui.safetyHelp.addEventListener("click", () => void backend.openSafetyHelp());
+  ui.safetyCheck.addEventListener("click", async () => {
+    safetyChecking = true;
+    renderSafety();
+    try {
+      const found = await backend.checkSafety();
+      if (found.profile === "off") flash(text().safetyOff);
+      else if (found.profile === "unknown") flash(status.phase === "on" ? text().safetyDisconnect : text().safetyUnknown);
+      else flash(text().safetyStill);
+    } catch {
+      flash(text().safetyUnknown);
+    }
+    safetyChecking = false;
+    renderSafety();
+  });
+  ui.safetyHide.addEventListener("click", () => {
+    safetyHidden = true;
+    localStorage.setItem(SAFETY_KEY, "1");
+    renderSafety();
+  });
   ui.source.addEventListener("click", () => void backend.openRepository());
   ui.starGo.addEventListener("click", () => {
     void backend.openRepository();
@@ -731,6 +800,10 @@ function bind() {
     render();
   });
   ui.testAll.addEventListener("click", async () => {
+    if (trialProgress !== null) {
+      void backend.disconnect();
+      return;
+    }
     if (status.phase !== "off" && status.phase !== "error") {
       flash(text().testBusy);
       return;
@@ -740,8 +813,10 @@ function bind() {
     renderTrials();
     try {
       trials = await backend.testAll();
-    } catch {
-      flash(text().testBusy);
+    } catch (error) {
+      const s = text();
+      const code = error instanceof Error ? error.message : String(error);
+      if (code !== "cancelled") flash(code === "busy" ? s.testBusy : (s.errors[code] ?? s.errors.engine));
     }
     trialProgress = null;
     renderTrials();
@@ -881,6 +956,7 @@ async function boot() {
   status = snapshot.status;
   settings = snapshot.settings;
   update = snapshot.update;
+  safety = snapshot.safety;
   document.documentElement.dataset.platform = snapshot.platform;
 
   backend.onStatus((next) => {
@@ -892,11 +968,10 @@ async function boot() {
     status = next;
     renderStatus();
   });
+  backend.onSafety(setSafety);
   backend.onSettings((next) => {
     settings = next;
-    renderSettings();
-    renderStatus();
-    renderUpdate();
+    render();
   });
   backend.onLog((line) => {
     logs.push(line);
