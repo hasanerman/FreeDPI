@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>FreeDPI</title>
-    <script type="module" crossorigin src="./assets/index-C8RaBhop.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CCJpjZwM.css">
+    <script type="module" crossorigin src="./assets/index-CDzWELIf.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-D_3eCSyF.css">
   </head>
   <body>
     <div class="app" id="app" data-phase="off">
@@ -51,9 +51,20 @@
         <p class="detail" id="status-detail" aria-live="polite"></p>
         <p class="profile" id="status-profile"></p>
         <p class="profile" id="status-proxy" hidden></p>
+        <p class="profile" id="status-notes" hidden></p>
         <div class="logview" id="logview" hidden></div>
         <button class="pill" id="btn-discord" type="button" hidden></button>
       </main>
+
+      <div class="safety" id="safety" role="status" hidden>
+        <p class="safety-title" id="safety-title"></p>
+        <p class="safety-text" id="safety-text"></p>
+        <div class="safety-row">
+          <button class="safety-btn" id="btn-safety-help" type="button"></button>
+          <button class="safety-link" id="btn-safety-check" type="button"></button>
+          <button class="safety-link" id="btn-safety-hide" type="button"></button>
+        </div>
+      </div>
 
       <div class="update" id="update" hidden>
         <span id="update-text"></span>
@@ -230,6 +241,7 @@
           </details>
         </div>
 
+        <p class="toast" id="toast" role="status" hidden></p>
         <div class="sheet-foot">
           <button class="source" id="btn-source" type="button">
             <svg class="github" viewBox="0 0 16 16" aria-hidden="true">

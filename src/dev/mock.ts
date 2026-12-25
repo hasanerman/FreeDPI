@@ -1,5 +1,5 @@
 import pkg from "../../package.json";
-import type { Backend, DiagReport, Phase, Settings, Status, TrialProgress } from "../types";
+import type { Backend, DiagReport, Phase, Safety, SafetyProfile, Settings, Status, TrialProgress } from "../types";
 
 const PROFILES = ["-5 --wrong-seq --reverse-frag", "-5 --set-ttl 5", "-5", "--set-ttl 3", "-9"];
 
@@ -17,6 +17,8 @@ function initialStatus(phase: string | null, manualProxy = false): Status {
         since: Date.now() - 3725000,
         port: 18080,
         manualProxy,
+        skipped: new URLSearchParams(location.search).get("skipped")?.split(",") ?? [],
+        dnsFallback: new URLSearchParams(location.search).get("dns"),
       };
     case "error":
       return { phase: "error", step: 0, total: 0, profile: null, error: "no_profile" };
@@ -31,6 +33,12 @@ export function mockBackend(): Backend {
   const fail = params.get("fail") !== null;
   const manualProxy = params.get("manual") !== null;
   let status = initialStatus(params.get("phase"), manualProxy);
+  let safety: Safety = {
+    profile: (params.get("safe") as SafetyProfile | null) ?? "off",
+    udpCut: params.get("safe") !== null ? params.get("udp") === "cut" : null,
+  };
+  const safetyHandlers: ((safety: Safety) => void)[] = [];
+  let testing = false;
   let settings: Settings = {
     region: "auto",
     targets: ["discord"],
@@ -88,6 +96,13 @@ export function mockBackend(): Backend {
         ],
       },
       {
+        id: "games",
+        items: [
+          { level: "warn", text: "Safe Internet is on (family profile)", hint: "safe_internet_on" },
+          { level: "fail", text: "UDP stopped after about 10 seconds", hint: "udp_cut_safe" },
+        ],
+      },
+      {
         id: "engine",
         items: [
           { level: "ok", text: "GoodbyeDPI engine is running", hint: null },
@@ -122,6 +137,7 @@ export function mockBackend(): Backend {
       return {
         status,
         settings,
+        safety,
         targets: [
           { id: "discord", name: "Discord" },
           { id: "youtube", name: "YouTube" },
@@ -152,6 +168,10 @@ export function mockBackend(): Backend {
       tick();
     },
     async disconnect() {
+      if (testing) {
+        testing = false;
+        return;
+      }
       window.clearTimeout(timer);
       emit({ ...status, phase: "stopping" });
       timer = window.setTimeout(() => emit(initialStatus(null)), 500);
@@ -180,15 +200,31 @@ export function mockBackend(): Backend {
     },
     async testAll() {
       if (status.phase !== "off" && status.phase !== "error") throw new Error("busy");
+      testing = true;
       const total = 6;
       const trials = [];
       for (let step = 1; step <= total; step++) {
         trialHandlers.forEach((handler) => handler({ step, total }));
         await new Promise((resolve) => window.setTimeout(resolve, 350));
+        if (!testing) throw "cancelled";
         const ok = step % 3 !== 1;
         trials.push({ number: step, custom: false, ok, ms: ok ? 600 + step * 90 : null });
       }
+      testing = false;
       return trials;
+    },
+    async checkSafety() {
+      await new Promise((resolve) => window.setTimeout(resolve, 900));
+      if (status.phase === "on" && (params.get("platform") ?? "windows") === "windows") return { profile: "unknown", udpCut: null };
+      safety = { profile: "off", udpCut: null };
+      safetyHandlers.forEach((handler) => handler(safety));
+      return safety;
+    },
+    async openSafetyHelp() {
+      window.open("https://www.guvenlinet.org.tr/basvuru", "_blank");
+    },
+    onSafety(handler) {
+      safetyHandlers.push(handler);
     },
     onTrial(handler) {
       trialHandlers.push(handler);
