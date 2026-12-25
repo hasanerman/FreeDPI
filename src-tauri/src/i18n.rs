@@ -18,6 +18,7 @@ pub struct Labels {
     pub connected: &'static str,
     pub disconnected: &'static str,
     pub not_connected: &'static str,
+    pub safe_internet: &'static str,
 }
 
 const EN: Labels = Labels {
@@ -38,6 +39,7 @@ const EN: Labels = Labels {
     connected: "Connected. Blocked sites should open now.",
     disconnected: "Disconnected.",
     not_connected: "Could not connect. Open FreeDPI for details.",
+    safe_internet: "Safe Internet is on for this connection. Online games may disconnect. Open FreeDPI for details.",
 };
 
 const TR: Labels = Labels {
@@ -58,6 +60,7 @@ const TR: Labels = Labels {
     connected: "Bağlandı. Engelli siteler artık açılır.",
     disconnected: "Bağlantı kesildi.",
     not_connected: "Bağlanılamadı. Ayrıntılar için FreeDPI'ı aç.",
+    safe_internet: "Bu hatta güvenli internet açık. Oyunlarda kopma olabilir. Ayrıntılar için FreeDPI'ı aç.",
 };
 
 const RU: Labels = Labels {
@@ -78,6 +81,7 @@ const RU: Labels = Labels {
     connected: "Подключено. Заблокированные сайты теперь открываются.",
     disconnected: "Отключено.",
     not_connected: "Не удалось подключиться. Подробности в FreeDPI.",
+    safe_internet: "На этой линии включён «Безопасный интернет». Онлайн-игры могут отключаться. Подробности в FreeDPI.",
 };
 
 pub fn labels(language: &str) -> &'static Labels {
