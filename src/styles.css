@@ -17,6 +17,8 @@
   --blue-soft: #eef3ff;
   --red: #dc2626;
   --red-soft: #fdf0f0;
+  --amber-soft: #fff7e8;
+  --amber-line: #f3d9a4;
   --card: #ffffff;
   --card-hover: rgba(255, 255, 255, 0.7);
   --knob: #c6c9d2;
@@ -48,6 +50,8 @@
     --blue-soft: rgba(96, 165, 250, 0.14);
     --red: #f87171;
     --red-soft: rgba(248, 113, 113, 0.14);
+    --amber-soft: rgba(251, 191, 36, 0.1);
+    --amber-line: rgba(251, 191, 36, 0.28);
     --card: #2a2e38;
     --card-hover: rgba(255, 255, 255, 0.05);
     --knob: #4a505e;
@@ -78,6 +82,8 @@
   --blue-soft: rgba(96, 165, 250, 0.14);
   --red: #f87171;
   --red-soft: rgba(248, 113, 113, 0.14);
+  --amber-soft: rgba(251, 191, 36, 0.1);
+  --amber-line: rgba(251, 191, 36, 0.28);
   --card: #2a2e38;
   --card-hover: rgba(255, 255, 255, 0.05);
   --knob: #4a505e;
@@ -514,6 +520,89 @@ body.ready .app {
 
 .update-btn:hover {
   background: var(--green-deep);
+}
+
+.app[data-safety] .home {
+  justify-content: safe center;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.app[data-safety] .home > * {
+  flex-shrink: 0;
+}
+
+.app[data-safety][data-phase="on"] .dial {
+  zoom: 0.6;
+}
+
+.app[data-safety] .notes {
+  display: none;
+}
+
+.safety {
+  margin: 0 16px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--amber-line);
+  border-radius: 12px;
+  background: var(--amber-soft);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.safety p {
+  margin: 0;
+}
+
+.safety-title {
+  font-weight: 600;
+}
+
+.safety-text {
+  color: var(--soft);
+}
+
+.safety-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 8px;
+}
+
+.safety-btn,
+.safety-link {
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font-size: 12.5px;
+}
+
+.safety-btn {
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.safety-link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.toast {
+  margin: 0 16px 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
 }
 
 .footer {
