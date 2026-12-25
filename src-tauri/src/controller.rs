@@ -1,7 +1,7 @@
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -16,6 +16,7 @@ use crate::network;
 use crate::notify;
 use crate::i18n;
 use crate::probe;
+use crate::safenet::{self, Profile};
 use crate::settings::{Preferences, Settings};
 use crate::tray;
 
@@ -40,11 +41,39 @@ pub struct Status {
     pub since: Option<u64>,
     pub port: Option<u16>,
     pub manual_proxy: bool,
+    pub skipped: Vec<String>,
+    pub dns_fallback: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Safety {
+    pub profile: Option<Profile>,
+    pub udp_cut: Option<bool>,
+}
+
+struct Found {
+    running: Running,
+    profile: String,
+    working: Vec<String>,
+    skipped: Vec<String>,
+    dns_fallback: Option<String>,
 }
 
 impl Status {
     fn new(phase: Phase) -> Self {
-        Self { phase, step: 0, total: 0, profile: None, error: None, since: None, port: None, manual_proxy: false }
+        Self {
+            phase,
+            step: 0,
+            total: 0,
+            profile: None,
+            error: None,
+            since: None,
+            port: None,
+            manual_proxy: false,
+            skipped: Vec::new(),
+            dns_fallback: None,
+        }
     }
 
     fn connecting(step: usize, total: usize) -> Self {
@@ -94,9 +123,15 @@ pub struct Controller {
     recovering: Mutex<bool>,
     wanted: Mutex<bool>,
     testing: Mutex<bool>,
+    working: Mutex<Vec<String>>,
+    safety: Mutex<Safety>,
+    safety_notified: Mutex<bool>,
+    safety_read: Mutex<Instant>,
 }
 
 const MAX_FAILURES: u32 = 2;
+const SAFETY_RECHECK: Duration = Duration::from_secs(10 * 60);
+const SAFETY_LIMIT: Duration = Duration::from_secs(5);
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -133,11 +168,84 @@ impl Controller {
             recovering: Mutex::new(false),
             wanted: Mutex::new(false),
             testing: Mutex::new(false),
+            working: Mutex::new(Vec::new()),
+            safety: Mutex::new(Safety::default()),
+            safety_notified: Mutex::new(false),
+            safety_read: Mutex::new(Instant::now()),
         })
     }
 
     pub fn status(&self) -> Status {
         lock(&self.status).clone()
+    }
+
+    pub fn safety(&self) -> Safety {
+        *lock(&self.safety)
+    }
+
+    fn set_safety(&self, next: Safety) {
+        let previous = std::mem::replace(&mut *lock(&self.safety), next);
+        if previous == next {
+            return;
+        }
+        log::write(format!("safe internet {:?}, udp cut {:?}", next.profile, next.udp_cut));
+        let _ = self.app.emit("safety", next);
+        let on = next.profile.is_some_and(Profile::on);
+        if on && !std::mem::replace(&mut *lock(&self.safety_notified), true) {
+            self.notify(i18n::labels(&self.settings().language).safe_internet);
+        }
+    }
+
+    fn engine_out_of_the_way(&self) -> bool {
+        !cfg!(windows) || (matches!(self.status().phase, Phase::Off | Phase::Error) && !*lock(&self.testing))
+    }
+
+    async fn read_safety(&self, direct: bool) -> Safety {
+        let started_direct = direct || self.engine_out_of_the_way();
+        let found = safenet::profile().await;
+        *lock(&self.safety_read) = Instant::now();
+        let trusted = started_direct && (direct || self.engine_out_of_the_way());
+        let previous = self.safety();
+        let profile = match found {
+            Profile::Off if !trusted => Profile::Unknown,
+            other => other,
+        };
+        if profile == Profile::Unknown && previous.profile.is_some_and(Profile::on) {
+            return Safety { profile: Some(Profile::Unknown), udp_cut: None };
+        }
+        let next = Safety { profile: Some(profile), udp_cut: previous.udp_cut.filter(|_| profile.on()) };
+        self.set_safety(next);
+        next
+    }
+
+    pub async fn check_safety(&self) -> Safety {
+        self.read_safety(false).await
+    }
+
+    pub async fn watch_safety(&self) {
+        if !self.settings().in_turkey() {
+            self.set_safety(Safety::default());
+            return;
+        }
+        if !network::online() || matches!(self.status().phase, Phase::Connecting | Phase::Stopping) {
+            return;
+        }
+        let safety = self.safety();
+        if safety.profile.is_none() {
+            self.read_safety(false).await;
+            return;
+        }
+        if !safety.profile.is_some_and(Profile::on) {
+            return;
+        }
+        if self.engine_out_of_the_way() && lock(&self.safety_read).elapsed() > SAFETY_RECHECK {
+            self.read_safety(false).await;
+        } else if safety.udp_cut.is_none() {
+            let cut = safenet::udp().await.cut();
+            if self.safety() == safety {
+                self.set_safety(Safety { udp_cut: Some(cut), ..safety });
+            }
+        }
     }
 
     pub fn settings(&self) -> Settings {
@@ -197,8 +305,7 @@ impl Controller {
         match self.status().phase {
             Phase::Off | Phase::Error => self.connect().await,
             Phase::On if changed => {
-                self.disconnect().await;
-                self.connect().await;
+                self.reconnect().await;
             }
             _ => {}
         }
@@ -252,10 +359,11 @@ impl Controller {
         history.drain(..skip);
         let ctx = diag::Context {
             urls: urls.clone(),
-            proxy_port: self.proxy_port().await,
+            proxy_port: self.proxy_port(),
             connected: status.phase == Phase::On,
             custom_doh: settings.custom_doh.clone(),
-            windows_dns: settings.windows_dns.clone(),
+            windows_dns: status.dns_fallback.clone().unwrap_or_else(|| settings.windows_dns.clone()),
+            turkey: settings.in_turkey(),
             summary: vec![
                 format!("status: {:?}, setting {}/{}", status.phase, status.step, status.total),
                 format!("region: {:?}, only test sites: {}", settings.region, settings.selective),
@@ -299,9 +407,13 @@ impl Controller {
 
     pub async fn connect(&self) {
         let (sender, mut cancel) = watch::channel(false);
+        let testing = *lock(&self.testing);
+        if testing {
+            self.cancel_current();
+        }
         {
             let mut status = lock(&self.status);
-            if *lock(&self.testing) || matches!(status.phase, Phase::Connecting | Phase::On | Phase::Stopping) {
+            if matches!(status.phase, Phase::Connecting | Phase::On | Phase::Stopping) {
                 return;
             }
             *lock(&self.cancel) = Some(sender);
@@ -312,8 +424,8 @@ impl Controller {
 
         let mut session = self.session.lock().await;
         let result = match self.search(&mut cancel).await {
-            Ok((running, _)) if *cancel.borrow() => {
-                running.stop().await;
+            Ok(found) if *cancel.borrow() => {
+                found.running.stop().await;
                 self.update(|s| s.engine_active = false);
                 Err(Stop::Cancelled)
             }
@@ -332,23 +444,54 @@ impl Controller {
         }
 
         match result {
-            Ok((running, profile)) => {
+            Ok(found) => {
+                let Found { running, profile, working, skipped, dns_fallback } = found;
+                *lock(&self.working) = working;
                 let port = running.probe_proxy();
                 let manual_proxy = running.manual_proxy();
                 *session = Some(running);
                 self.update(|s| s.profile = Some(profile.clone()));
                 let number = self.profile_number(&profile);
-                self.set_status(Status::on(profile, number.0, number.1, port, manual_proxy));
+                self.set_status(Status {
+                    skipped,
+                    dns_fallback,
+                    ..Status::on(profile, number.0, number.1, port, manual_proxy)
+                });
             }
             Err(Stop::Cancelled) => self.set_status(Status::new(Phase::Off)),
             Err(Stop::Failed(error)) => self.set_status(Status::failed(&error)),
         }
     }
 
-    pub async fn disconnect(&self) {
+    fn cancel_current(&self) {
         if let Some(sender) = lock(&self.cancel).as_ref() {
             let _ = sender.send(true);
         }
+    }
+
+    async fn reconnect(&self) {
+        self.disconnect().await;
+        if *lock(&self.wanted) {
+            self.connect().await;
+        } else {
+            *lock(&self.recovering) = false;
+        }
+    }
+
+    pub fn waiting_for_internet(&self) -> bool {
+        let status = self.status();
+        status.phase == Phase::Error && status.error.as_deref() == Some(EngineError::Offline.code()) && *lock(&self.wanted)
+    }
+
+    pub async fn retry_offline(&self) {
+        if network::internet().await && self.waiting_for_internet() {
+            log::write("the internet is back, reconnecting");
+            self.connect().await;
+        }
+    }
+
+    pub async fn disconnect(&self) {
+        self.cancel_current();
         let mut session = self.session.lock().await;
         if let Some(running) = session.take() {
             self.set_status(Status::new(Phase::Stopping));
@@ -363,6 +506,12 @@ impl Controller {
     }
 
     pub async fn network_changed(&self) {
+        *lock(&self.safety_notified) = false;
+        self.set_safety(Safety::default());
+        if self.waiting_for_internet() {
+            self.retry_offline().await;
+            return;
+        }
         let phase = self.status().phase;
         if phase == Phase::Error && *lock(&self.wanted) && self.settings().after_vpn {
             log::write("network changed after a failure, reconnecting");
@@ -409,8 +558,22 @@ impl Controller {
             return;
         }
         let settings = self.settings();
-        let urls = catalog::target_urls(&settings.targets, &settings.custom);
-        let ok = probe::reachable(&urls, self.proxy_port().await).await;
+        let urls = lock(&self.working).clone();
+        let results = probe::sites(&urls, self.proxy_port()).await;
+        let mut ok = results.iter().all(|r| *r);
+        if !ok {
+            if !network::internet().await {
+                log::warn("the internet is down, keeping the current setting");
+                *lock(&self.failures) = 0;
+                return;
+            }
+            if results.contains(&true) {
+                ok = true;
+                for (url, _) in urls.iter().zip(&results).filter(|(_, r)| !**r) {
+                    ok &= probe::unreachable(url).await;
+                }
+            }
+        }
         if self.status().phase != Phase::On {
             return;
         }
@@ -430,9 +593,6 @@ impl Controller {
             }
             *failures = 0;
         }
-        if !network::online() {
-            return;
-        }
         log::write("searching for a new setting");
         *lock(&self.recovering) = true;
         self.notify(i18n::labels(&self.settings().language).lost);
@@ -440,8 +600,7 @@ impl Controller {
             *lock(&self.demoted) = self.status().profile;
             self.update(|s| s.profile = None);
         }
-        self.disconnect().await;
-        self.connect().await;
+        self.reconnect().await;
     }
 
     fn profile_number(&self, profile: &str) -> (usize, usize) {
@@ -450,8 +609,8 @@ impl Controller {
         (index, all.len())
     }
 
-    pub async fn proxy_port(&self) -> Option<u16> {
-        self.session.lock().await.as_ref().and_then(|running| running.probe_proxy())
+    pub fn proxy_port(&self) -> Option<u16> {
+        self.status().port
     }
 
     fn candidates(settings: &Settings) -> Vec<String> {
@@ -471,42 +630,66 @@ impl Controller {
             }
             *testing = true;
         }
+        let _ = self.app.emit("trial", TrialProgress { step: 0, total: 0 });
         let result = self.run_trials().await;
         *lock(&self.testing) = false;
         result
     }
 
     async fn run_trials(&self) -> Result<Vec<Trial>, String> {
-        let _session = self.session.lock().await;
+        let session = self.session.lock().await;
+        if session.is_some() {
+            return Err("busy".into());
+        }
+        let (sender, mut cancel) = watch::channel(false);
+        *lock(&self.cancel) = Some(sender);
+        let cancelled = || "cancelled".to_string();
         let settings = self.settings();
-        let urls = catalog::target_urls(&settings.targets, &settings.custom);
+        let mut urls = catalog::target_urls(&settings.targets, &settings.custom);
         let only = settings
             .selective
             .then(|| catalog::target_domains(&settings.targets, &settings.custom));
         let profiles = Self::candidates(&settings);
         self.engine.prepare().await.map_err(|e| e.code().to_string())?;
+        let dns = cancellable(&mut cancel, probe::choose_dns(&settings.windows_dns)).await.ok_or_else(cancelled)?;
         log::write(format!("testing all {} settings", profiles.len()));
         let total = profiles.len();
         let mut trials = Vec::new();
         for (index, profile) in profiles.iter().enumerate() {
+            if *cancel.borrow() || !matches!(self.status().phase, Phase::Off | Phase::Error) {
+                return Err(cancelled());
+            }
             let _ = self.app.emit("trial", TrialProgress { step: index + 1, total });
             let custom = *profile == settings.custom_profile;
             let number = self.profile_number(profile).0;
             let started = std::time::Instant::now();
-            let ok = match self
+            let mut skipped = Vec::new();
+            let (ok, ms) = match self
                 .engine
-                .start(profile, only.as_deref(), &settings.excluded, &settings.windows_dns, &settings.custom_doh)
+                .start(profile, only.as_deref(), &settings.excluded, &dns, &settings.custom_doh)
                 .await
             {
                 Ok(mut running) => {
-                    let ok = running.alive() && probe::reachable(&urls, running.probe_proxy()).await;
+                    let results = if running.alive() {
+                        cancellable(&mut cancel, async {
+                            let results = probe::after_start(&urls, running.probe_proxy()).await;
+                            let ms = started.elapsed().as_millis() as u64;
+                            skipped = Self::dead_sites(&urls, &results).await;
+                            (results, ms)
+                        })
+                        .await
+                    } else {
+                        Some((vec![false; urls.len()], 0))
+                    };
                     running.stop().await;
-                    ok
+                    let (results, ms) = results.ok_or_else(cancelled)?;
+                    (urls.iter().zip(&results).all(|(url, ok)| *ok || skipped.contains(url)), ms)
                 }
                 Err(error) if error.fatal() => return Err(error.code().to_string()),
-                Err(_) => false,
+                Err(_) => (false, 0),
             };
-            let ms = ok.then(|| started.elapsed().as_millis() as u64);
+            urls.retain(|url| !skipped.contains(url));
+            let ms = ok.then_some(ms);
             log::write(format!(
                 "test {}: setting {} {}",
                 index + 1,
@@ -528,9 +711,23 @@ impl Controller {
         Ok(trials)
     }
 
-    async fn search(&self, cancel: &mut watch::Receiver<bool>) -> Result<(Running, String), Stop> {
+    async fn dead_sites(urls: &[String], results: &[bool]) -> Vec<String> {
+        let mut dead = Vec::new();
+        if !results.contains(&true) {
+            return dead;
+        }
+        for (url, _) in urls.iter().zip(results).filter(|(_, ok)| !**ok) {
+            if probe::unreachable(url).await {
+                log::warn(format!("{} does not answer at all, leaving it out of the check", probe::host(url)));
+                dead.push(url.clone());
+            }
+        }
+        dead
+    }
+
+    async fn search(&self, cancel: &mut watch::Receiver<bool>) -> Result<Found, Stop> {
         let settings = self.settings();
-        let urls = catalog::target_urls(&settings.targets, &settings.custom);
+        let mut urls = catalog::target_urls(&settings.targets, &settings.custom);
         let only = settings
             .selective
             .then(|| catalog::target_domains(&settings.targets, &settings.custom));
@@ -549,7 +746,24 @@ impl Controller {
         ));
         self.engine.prepare().await.map_err(Stop::Failed)?;
 
+        let check_safety = settings.in_turkey() && self.safety().profile.is_none();
+        let before = cancellable(cancel, async {
+            tokio::join!(probe::choose_dns(&settings.windows_dns), async {
+                if check_safety {
+                    let _ = tokio::time::timeout(SAFETY_LIMIT, self.read_safety(true)).await;
+                }
+            })
+            .0
+        });
+        let dns = before.await.ok_or(Stop::Cancelled)?;
+        let dns_fallback = (dns != settings.windows_dns).then(|| dns.clone());
+        if dns_fallback.is_some() {
+            log::warn(format!("DNS server {} does not answer, using {dns}", settings.windows_dns));
+        }
+
         let total = profiles.len();
+        let mut skipped: Vec<String> = Vec::new();
+        let mut best: Option<(String, Vec<bool>)> = None;
         for (index, profile) in profiles.into_iter().enumerate() {
             if *cancel.borrow() {
                 return Err(Stop::Cancelled);
@@ -561,7 +775,7 @@ impl Controller {
 
             let mut running = match self
                 .engine
-                .start(&profile, only.as_deref(), &settings.excluded, &settings.windows_dns, &settings.custom_doh)
+                .start(&profile, only.as_deref(), &settings.excluded, &dns, &settings.custom_doh)
                 .await
             {
                 Ok(running) => running,
@@ -572,39 +786,81 @@ impl Controller {
                 }
             };
 
-            let reachable = if running.alive() {
-                match cancellable(cancel, probe::reachable(&urls, running.probe_proxy())).await {
-                    Some(ok) => ok,
-                    None => {
-                        running.stop().await;
-                        return Err(Stop::Cancelled);
-                    }
-                }
+            let checked = if running.alive() {
+                cancellable(cancel, async {
+                    let results = probe::after_start(&urls, running.probe_proxy()).await;
+                    let dead = Self::dead_sites(&urls, &results).await;
+                    (results, dead)
+                })
+                .await
             } else {
-                false
+                Some((vec![false; urls.len()], Vec::new()))
             };
-
-            if !reachable || *cancel.borrow() {
-                if !reachable {
-                    log::warn(format!("setting {number} did not work ({} ms)", started.elapsed().as_millis()));
-                }
+            let Some((mut results, dead)) = checked else {
                 running.stop().await;
-                if *cancel.borrow() {
-                    return Err(Stop::Cancelled);
-                }
-                continue;
+                return Err(Stop::Cancelled);
+            };
+            if !dead.is_empty() {
+                let keep: Vec<bool> = urls.iter().map(|url| !dead.contains(url)).collect();
+                let filter = |list: &[bool]| list.iter().zip(&keep).filter(|(_, k)| **k).map(|(r, _)| *r).collect::<Vec<bool>>();
+                results = filter(&results);
+                best = best.map(|(p, r)| (p, filter(&r)));
+                urls.retain(|url| !dead.contains(url));
+                skipped.extend(dead);
             }
 
-            log::write(format!("setting {number} works ({} ms)", started.elapsed().as_millis()));
-            self.update(|s| s.engine_active = true);
-            if let Err(error) = running.activate().await {
-                running.stop().await;
-                self.update(|s| s.engine_active = false);
-                return Err(Stop::Failed(error));
+            if results.iter().all(|r| *r) {
+                log::write(format!("setting {number} works ({} ms)", started.elapsed().as_millis()));
+                return self.keep(running, profile, urls, skipped, dns_fallback).await;
             }
-            return Ok((running, profile));
+
+            log::warn(format!("setting {number} did not work ({} ms)", started.elapsed().as_millis()));
+            running.stop().await;
+            let count = |r: &[bool]| r.iter().filter(|ok| **ok).count();
+            if count(&results) > best.as_ref().map_or(0, |(_, r)| count(r)) {
+                best = Some((profile, results));
+            } else if index == 0 && !cancellable(cancel, network::internet()).await.ok_or(Stop::Cancelled)? {
+                return Err(Stop::Failed(EngineError::Offline));
+            }
         }
-        Err(Stop::Failed(EngineError::NoProfile))
+
+        let Some((profile, results)) = best else {
+            return Err(Stop::Failed(EngineError::NoProfile));
+        };
+        let (mut working, mut failed) = (Vec::new(), Vec::new());
+        for (url, ok) in urls.into_iter().zip(results) {
+            if ok {
+                working.push(url);
+            } else {
+                failed.push(url);
+            }
+        }
+        failed.extend(skipped);
+        log::warn(format!("no setting opened every site, using setting {}", self.profile_number(&profile).0));
+        let running = self
+            .engine
+            .start(&profile, only.as_deref(), &settings.excluded, &dns, &settings.custom_doh)
+            .await
+            .map_err(Stop::Failed)?;
+        self.keep(running, profile, working, failed, dns_fallback).await
+    }
+
+    async fn keep(
+        &self,
+        mut running: Running,
+        profile: String,
+        working: Vec<String>,
+        skipped: Vec<String>,
+        dns_fallback: Option<String>,
+    ) -> Result<Found, Stop> {
+        self.update(|s| s.engine_active = true);
+        if let Err(error) = running.activate().await {
+            running.stop().await;
+            self.update(|s| s.engine_active = false);
+            return Err(Stop::Failed(error));
+        }
+        let skipped = skipped.iter().map(|url| probe::host(url)).collect();
+        Ok(Found { running, profile, working, skipped, dns_fallback })
     }
 }
 
