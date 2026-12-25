@@ -120,6 +120,6 @@ impl Running {
                 let _ = tokio::task::spawn_blocking(super::sysproxy::disable).await;
             }
         }
-        drop(self.server);
+        self.server.stop().await;
     }
 }
