@@ -26,23 +26,42 @@ pub async fn tcp_ping(host: &str) -> Option<u32> {
     }
 }
 
+pub async fn internet() -> bool {
+    let mut set = tokio::task::JoinSet::new();
+    for target in ["1.1.1.1:443", "8.8.8.8:443", "9.9.9.9:443", "connectivitycheck.gstatic.com:80", "www.msftconnecttest.com:80"] {
+        set.spawn(tokio::time::timeout(Duration::from_secs(4), tokio::net::TcpStream::connect(target)));
+    }
+    while let Some(result) = set.join_next().await {
+        if matches!(result, Ok(Ok(Ok(_)))) {
+            return true;
+        }
+    }
+    false
+}
+
 pub fn online() -> bool {
     local_address().is_some()
 }
 
+fn slept(gap: Duration) -> bool {
+    gap > TICK + SLEEP_GAP
+}
+
 pub fn watch(controller: Arc<Controller>) {
+    let safety = controller.clone();
     tauri::async_runtime::spawn(async move {
-        let mut address = local_address();
-        let mut last_wall = SystemTime::now();
-        let mut last_tick = Instant::now();
-        let mut last_health = Instant::now();
         loop {
             tokio::time::sleep(TICK).await;
-            let wall = SystemTime::now();
-            let wall_gap = wall.duration_since(last_wall).unwrap_or_default();
-            let woke = wall_gap > last_tick.elapsed() + SLEEP_GAP;
-            last_wall = wall;
-            last_tick = Instant::now();
+            safety.watch_safety().await;
+        }
+    });
+    tauri::async_runtime::spawn(async move {
+        let mut address = local_address();
+        let mut last_health = Instant::now();
+        loop {
+            let before = SystemTime::now();
+            tokio::time::sleep(TICK).await;
+            let woke = slept(before.elapsed().unwrap_or_default());
 
             let current = local_address();
             let changed = current != address;
@@ -61,10 +80,25 @@ pub fn watch(controller: Arc<Controller>) {
                 tokio::time::sleep(SETTLE).await;
                 controller.network_changed().await;
                 last_health = Instant::now();
+            } else if controller.waiting_for_internet() {
+                controller.retry_offline().await;
+                last_health = Instant::now();
             } else if last_health.elapsed() >= HEALTH {
                 controller.health_check().await;
                 last_health = Instant::now();
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn notices_sleep_from_the_wall_clock() {
+        assert!(!slept(TICK));
+        assert!(!slept(TICK + Duration::from_secs(5)));
+        assert!(slept(Duration::from_secs(120)));
+    }
 }
