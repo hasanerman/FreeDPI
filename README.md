@@ -148,9 +148,10 @@ Restart a browser after connecting if it was already open.
 - your network: internet, IPv6, an active VPN, another system proxy,
 - DNS: your provider's answer compared with secure DNS, so fake or blocked answers stand out,
 - every test site, step by step (DNS, TCP, HTTPS) and with timings, directly and through FreeDPI,
+- games: whether Safe Internet is on (Türkiye) and whether UDP stays up for 20 seconds,
 - the engine: GoodbyeDPI and the WinDivert driver on Windows, the local proxy and system proxy on macOS and Linux, plus Kaspersky or other DPI tools that get in the way.
 
-**Test all settings**, next to Run diagnostics, tries every setting while FreeDPI is off and shows which ones work and how fast. The fastest one is tried first from then on.
+**Test all settings**, next to Run diagnostics, tries every setting while FreeDPI is off and shows which ones work and how fast. The fastest one is tried first from then on. Press it again to stop the test.
 
 Each problem comes with a short explanation, such as "connection reset: most likely DPI blocking". The report can be copied or saved as a file to attach to an issue. Your local IP address is masked in it.
 
@@ -201,6 +202,7 @@ FreeDPI works on your own computer and connects straight to the site. It does no
 | QUIC / HTTP/3 blocking | Drops UDP traffic to sites | Handled: browsers fall back to normal HTTPS, which FreeDPI covers |
 | Partial IP blocking on Cloudflare | Only some Cloudflare addresses of a site are blocked | Helps on macOS and Linux: FreeDPI tries other Cloudflare addresses |
 | Full IP blocking | Every address of the site is unreachable | **Not possible.** Only a VPN or a proxy server abroad helps |
+| Safe Internet (Türkiye) and cut UDP | The provider filters the line; online games may disconnect after a few seconds | **Not possible**, but FreeDPI detects it and shows how to have it turned off for free |
 | Whitelists and shutdowns | Only approved sites work, or the internet is cut | **Not possible** |
 | Strict stateful DPI with active probing | Reassembles split packets and tests the server | Partly: try **Test all settings** and a **Custom setting**; often a VPN is needed |
 
@@ -212,17 +214,26 @@ FreeDPI has no accounts, analytics or telemetry. It only connects to:
 
 - the sites you selected, to check that they open and to measure ping,
 - a DNS resolver to look up site addresses: on Windows, Yandex DNS (`77.88.8.8:1253`) by default or your chosen resolver under Settings > Advanced; on macOS and Linux, Cloudflare, Google, Quad9, AdGuard or your custom DNS over HTTPS server,
-- GitHub, to check for new versions.
+- GitHub, to check for new versions,
+- `aileprofili.com`, the test pages of the official Safe Internet service, only when your region is Türkiye, or Auto with the app in Turkish: when FreeDPI starts, when the network changes and when you ask for a check,
+- a few well-known servers (Cloudflare, Google, Quad9, Microsoft) to tell an internet outage from a block, and public STUN servers of Google and Cloudflare for the UDP test, which runs with diagnostics and once per network when Safe Internet is on.
 
 FreeDPI is not a VPN. It does not hide your IP address or encrypt your traffic beyond what the sites themselves already do. Your provider can still see which servers you connect to; FreeDPI only stops its filter from blocking them. On Windows, DNS lookups are sent to the resolver unencrypted.
 
 ## Troubleshooting
 
-**"No setting worked on this network."** Check that your internet connection works, then try again. Choosing your region in Settings can help. If one of your test sites is down or not blocked for a different reason, turn it off and connect again. If it still fails, open an issue with your country and provider.
+**"No setting worked on this network."** Check that your internet connection works, then try again. Choosing your region in Settings can help. A test site that does not answer at all is left out of the check when another one opens. If it still fails, open an issue with your country and provider.
 
 **Windows: nothing works and Kaspersky is installed.** Kaspersky blocks the WinDivert network driver. Uninstalling Kaspersky completely is required. Disabling it is not enough.
 
 **Windows: "Your connection is not private" (`NET::ERR_CERT_AUTHORITY_INVALID`) on a site that should open.** Your browser uses its own Secure DNS, which skips FreeDPI. Turn it off: in Chrome, Edge or Brave open **Settings > Privacy and security > Security > Use secure DNS**; in Firefox open **Settings > Privacy & Security > DNS over HTTPS** and choose **Off**. Run diagnostics shows a warning when a browser has it on.
+
+**Online games disconnect or lose packets after a few seconds (Türkiye).** New internet lines often come with the provider's Safe Internet (Güvenli İnternet) profile on, and it can get in the way of games. FreeDPI checks for it and shows a notice. FreeDPI cannot bring back packets your provider drops; have the profile turned off, which is free:
+1. Open the [regulator's page](https://www.guvenlinet.org.tr/basvuru), find your provider and use one of the listed ways (text message, phone or online account).
+2. Wait a few minutes and restart the modem.
+3. Press **Check again** in FreeDPI, with FreeDPI disconnected on Windows.
+
+The UDP test only covers UDP in general. If it passes and one game still disconnects, that game's server or port may be blocked on its own.
 
 **School or workplace networks.** These usually sit behind a firewall (FortiGate, Sophos, Palo Alto and similar) that is stricter than an internet provider. Run diagnostics on that network and look for:
 - *Secure connections are decrypted and inspected*: the network (or an antivirus) reads your HTTPS traffic. FreeDPI cannot work there.
@@ -236,12 +247,12 @@ Whether you use FreeDPI on a network you do not own is your decision; it may bre
 
 **macOS: a site opens in the browser but not in an app.** The app was probably started before FreeDPI connected. Quit the app and open it again.
 
-**macOS or Linux: no internet after FreeDPI was force-killed.** Opening FreeDPI again resets the system proxy automatically. If you need to reset it manually (for example after `kill -9`):
+**macOS or Linux: no internet after FreeDPI was force-killed.** Opening FreeDPI again resets the system proxy automatically, or restores the proxy you had before. If you need to reset it manually (for example after `kill -9`):
 - **macOS:** turn off Web Proxy and Secure Web Proxy in **System Settings > Network > Wi-Fi > Details > Proxies**, or run `networksetup -setwebproxystate Wi-Fi off` and `networksetup -setsecurewebproxystate Wi-Fi off` (replace `Wi-Fi` with your service name from `networksetup -listallnetworkservices`).
 - **Linux (GNOME):** run `gsettings set org.gnome.system.proxy mode none`.
 - **Linux (KDE):** run `kwriteconfig6 --file kioslaverc --group "Proxy Settings" --key ProxyType 0` (or `kwriteconfig5`).
 
-**Discord voice channels.** Discord voice uses UDP. On Windows it goes through the same network driver; on macOS the system proxy only carries TCP, so voice traffic is not handled by FreeDPI there. If text chat works but voice does not, please open an issue with your provider.
+**Discord voice channels.** Discord voice uses UDP. FreeDPI does not change it on any system: the Windows engine works on web and DNS traffic, and the proxy on macOS and Linux only carries TCP. If text chat works but voice does not, please open an issue with your provider.
 
 **Log files.** FreeDPI writes a log to `%LOCALAPPDATA%\com.freedpi.desktop\logs` on Windows, `~/Library/Logs/com.freedpi.desktop` on macOS and `~/.local/share/com.freedpi.desktop/logs` on Linux. The Copy diagnostics button and the Debug report include the most recent lines.
 
@@ -317,6 +328,7 @@ src-tauri/src/
   network.rs             Sleep and network change detection, ping
   log.rs                 Log file with levels and live log
   diag.rs                Debug mode diagnostics (network, DNS, sites, engine)
+  safenet.rs             Safe Internet and UDP checks
   notify.rs              Desktop notifications
   tray.rs                Tray icon and menu
   autostart.rs           Start with system (Task Scheduler, LaunchAgent)
