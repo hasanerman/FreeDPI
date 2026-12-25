@@ -25,6 +25,7 @@ pub enum EngineError {
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     SystemProxy,
     NoProfile,
+    Offline,
     Failed(String),
 }
 
@@ -35,6 +36,7 @@ impl EngineError {
             EngineError::NeedsAdmin => "needs_admin",
             EngineError::SystemProxy => "system_proxy",
             EngineError::NoProfile => "no_profile",
+            EngineError::Offline => "offline",
             EngineError::Failed(_) => "engine",
         }
     }
