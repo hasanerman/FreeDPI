@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.9
+
+- FreeDPI now detects the provider's Safe Internet profile in Türkiye, which can make online games disconnect, and shows how to have it turned off for free. FreeDPI cannot undo this filter itself.
+- Diagnostics have a new Games section: the Safe Internet profile and a 20 second UDP test that notices when UDP works at first and then stops.
+- A short internet outage no longer turns FreeDPI off. It keeps the current setting, and if you connect without internet it connects by itself once the internet is back.
+- One test site that is down no longer makes every setting fail; it is left out of the check and shown on the main screen.
+- Windows: if the chosen DNS server does not answer, FreeDPI switches to another one for that connection and tells you.
+- Test all settings can be stopped, and no longer blocks quitting or updating.
+- Diagnostics now really show when a site is blocked by IP address, and no longer report an idle VPN adapter or a single unusual certificate as a problem.
+- Disconnect during an automatic reconnect now stays disconnected, and waking from sleep is noticed on Windows.
+- macOS and Linux: much faster fallback when secure DNS or some Cloudflare addresses are blocked; names on your local network stay local; SSH, mail and similar connections start without a delay; uploads no longer hold up downloads; the proxy keeps its port after a reconnect; your own proxy settings are restored after disconnecting.
+- Messages raised while Settings is open are now visible.
+
 ## 1.0.8
 
 - Diagnostics now check whether secure connections are decrypted and inspected (common on school and workplace firewalls, and by some antivirus software) and name who issued the certificate, since FreeDPI cannot work on such networks.
