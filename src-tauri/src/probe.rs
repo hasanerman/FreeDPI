@@ -19,7 +19,15 @@ fn flush_dns() {
 
 pub async fn after_start(urls: &[String], proxy_port: Option<u16>) -> Vec<bool> {
     flush_dns();
-    sites(urls, proxy_port).await
+    let mut results = sites(urls, proxy_port).await;
+    if results.contains(&true) && results.contains(&false) {
+        let failed: Vec<usize> = (0..urls.len()).filter(|i| !results[*i]).collect();
+        let again: Vec<String> = failed.iter().map(|i| urls[*i].clone()).collect();
+        for (index, ok) in failed.into_iter().zip(sites(&again, proxy_port).await) {
+            results[index] = ok;
+        }
+    }
+    results
 }
 
 pub async fn sites(urls: &[String], proxy_port: Option<u16>) -> Vec<bool> {
