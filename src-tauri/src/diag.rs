@@ -8,6 +8,7 @@ use tokio::time::timeout;
 
 use crate::engine::proxy::Resolver;
 use crate::network;
+use crate::safenet::{self, Profile, Udp};
 
 const STEP_TIMEOUT: Duration = Duration::from_secs(6);
 const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
@@ -54,6 +55,7 @@ pub struct Context {
     pub connected: bool,
     pub custom_doh: String,
     pub windows_dns: String,
+    pub turkey: bool,
     pub summary: Vec<String>,
     pub history: Vec<String>,
 }
@@ -140,9 +142,25 @@ fn hosts(urls: &[String]) -> Vec<String> {
 
 #[cfg(windows)]
 fn vpn_hint() -> Option<String> {
-    let text = command("ipconfig", &[])?.to_ascii_lowercase();
+    active_vpn(&command("ipconfig", &[])?)
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn active_vpn(text: &str) -> Option<String> {
     const NAMES: &[&str] = &["wireguard", "openvpn", "tap-windows", "wintun", "nordlynx", "protonvpn", "vpn"];
-    NAMES.iter().find(|n| text.contains(*n)).map(|n| n.to_string())
+    let mut name = None;
+    for line in text.to_ascii_lowercase().lines() {
+        if !line.starts_with([' ', '\t']) {
+            if !line.trim().is_empty() {
+                name = NAMES.iter().find(|n| line.contains(*n));
+            }
+        } else if line.contains("ipv4") {
+            if let Some(found) = name {
+                return Some(found.to_string());
+            }
+        }
+    }
+    None
 }
 
 #[cfg(target_os = "macos")]
@@ -264,7 +282,7 @@ fn dns_query(name: &str) -> Vec<u8> {
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-fn windows_dns_target(choice: &str) -> Option<&'static str> {
+pub fn windows_dns_target(choice: &str) -> Option<&'static str> {
     match choice {
         "cloudflare" => Some("1.1.1.1:53"),
         "quad9" => Some("9.9.9.9:53"),
@@ -275,7 +293,7 @@ fn windows_dns_target(choice: &str) -> Option<&'static str> {
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-async fn redirect_resolver_ok(target: &str) -> Option<u128> {
+pub async fn redirect_resolver_ok(target: &str) -> Option<u128> {
     let socket = tokio::net::UdpSocket::bind("0.0.0.0:0").await.ok()?;
     socket.connect(target).await.ok()?;
     let start = Instant::now();
@@ -307,9 +325,11 @@ async fn dns_section(hosts: &[String], custom_doh: &str, windows_dns: &str) -> S
     resolver.set_custom(custom_doh);
     #[cfg(not(windows))]
     let _ = windows_dns;
+    let mut answered = false;
     for host in hosts {
         let system = system_lookup(host).await;
         let secure = timeout(STEP_TIMEOUT, resolver.lookup_secure(host)).await.ok().flatten();
+        answered |= secure.is_some();
         match system {
             Err(e) => items.push(item(Level::Fail, format!("{host}: system DNS failed ({e})"), Some("dns_failed"))),
             Ok((ips, time)) => {
@@ -350,7 +370,7 @@ async fn dns_section(hosts: &[String], custom_doh: &str, windows_dns: &str) -> S
             }
         }
     }
-    if Resolver::all_doh_failed() {
+    if !hosts.is_empty() && !answered {
         items.push(item(
             Level::Warn,
             "All secure DNS servers are unreachable; falling back to system DNS",
@@ -502,12 +522,21 @@ async fn certificate_check(ctx: &Context) -> Vec<Item> {
     let Some(found) = found else {
         return vec![item(Level::Info, "Could not read the site certificate to check for traffic inspection", None)];
     };
-    let lower = found.to_ascii_lowercase();
-    if PUBLIC_CAS.iter().any(|ca| lower.contains(ca)) {
-        vec![item(Level::Ok, format!("Secure connections are not inspected (certificate by {found})"), None)]
-    } else {
-        vec![item(Level::Fail, format!("Secure connections are decrypted and inspected (certificate by {found})"), Some("tls_inspection"))]
+    let clean = |name: &str| vec![item(Level::Ok, format!("Secure connections are not inspected (certificate by {name})"), None)];
+    if public_ca(&found) {
+        return clean(&found);
     }
+    for url in ["https://www.cloudflare.com/", "https://github.com/"] {
+        if let Some(other) = certificate_issuer(url, None).await.filter(|name| public_ca(name)) {
+            return clean(&other);
+        }
+    }
+    vec![item(Level::Fail, format!("Secure connections are decrypted and inspected (certificate by {found})"), Some("tls_inspection"))]
+}
+
+fn public_ca(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    PUBLIC_CAS.iter().any(|ca| lower.contains(ca))
 }
 
 fn insecure_client() -> Option<reqwest::Client> {
@@ -560,7 +589,7 @@ async fn clock() -> Option<Item> {
     Some(item(Level::Fail, format!("System clock is {minutes} minutes {ahead}"), Some("clock_wrong")))
 }
 
-async fn reachable_any(ips: &[IpAddr]) -> bool {
+pub async fn reachable_any(ips: &[IpAddr]) -> bool {
     let mut set = tokio::task::JoinSet::new();
     for ip in ips.iter().copied().take(6) {
         set.spawn(async move { timeout(STEP_TIMEOUT, TcpStream::connect(SocketAddr::new(ip, 443))).await });
@@ -596,8 +625,7 @@ async fn site(url: String, proxy: Option<u16>, connected: bool) -> Vec<Item> {
         match timeout(STEP_TIMEOUT, TcpStream::connect(SocketAddr::new(ip, 443))).await {
             Ok(Ok(_)) => steps.push(format!("TCP {} ms", ms(start))),
             Ok(Err(e)) => {
-                let lower = e.to_string().to_ascii_lowercase();
-                first_failure = Some(if lower.contains("refused") { "site_refused" } else { "site_reset" });
+                first_failure = Some(if e.kind() == std::io::ErrorKind::ConnectionRefused { "site_refused" } else { "site_reset" });
                 steps.push(format!("TCP failed ({e})"));
             }
             Err(_) => {
@@ -607,7 +635,7 @@ async fn site(url: String, proxy: Option<u16>, connected: bool) -> Vec<Item> {
         }
     }
     if matches!(first_failure, Some("site_timeout") | Some("site_reset") | Some("site_refused")) {
-        if let Some(ips) = Resolver::new().lookup_secure(&host).await.filter(|ips| !ips.is_empty()) {
+        if let Some(ips) = timeout(STEP_TIMEOUT, Resolver::new().lookup_secure(&host)).await.ok().flatten().filter(|ips| !ips.is_empty()) {
             if reachable_any(&ips).await {
                 first_failure = Some("dns_bogon");
             } else {
@@ -624,7 +652,7 @@ async fn site(url: String, proxy: Option<u16>, connected: bool) -> Vec<Item> {
     steps.push(direct.text.clone());
     let through_driver = cfg!(windows) && connected;
     let path = if through_driver { "through FreeDPI" } else { "direct" };
-    let hint = if direct.ok { None } else { direct.hint.or(first_failure) };
+    let hint = if direct.ok { None } else { failure_hint(direct.hint, first_failure) };
     items.push(item(
         if direct.ok { Level::Ok } else { Level::Fail },
         format!("{host} ({path}): {}", steps.join(" · ")),
@@ -646,6 +674,53 @@ async fn site(url: String, proxy: Option<u16>, connected: bool) -> Vec<Item> {
         items.push(item(Level::Warn, format!("{host}: does not open through FreeDPI"), Some("both_fail")));
     }
     items
+}
+
+fn failure_hint(https: Option<&'static str>, address: Option<&'static str>) -> Option<&'static str> {
+    match address {
+        Some("ip_block" | "ip_block_cdn" | "dns_bogon") => address,
+        _ => https.or(address),
+    }
+}
+
+fn profile_item(profile: Profile, connected: bool) -> Item {
+    match profile {
+        Profile::Family => item(Level::Warn, "Safe Internet is on (family profile)", Some("safe_internet_on")),
+        Profile::Games => item(Level::Fail, "Safe Internet is on (family profile with the game filter)", Some("safe_internet_games")),
+        Profile::Child => item(Level::Fail, "Safe Internet is on (child profile)", Some("safe_internet_child")),
+        Profile::Off if cfg!(windows) && connected => {
+            item(Level::Info, "Safe Internet cannot be ruled out while FreeDPI is connected", Some("safe_internet_retry"))
+        }
+        Profile::Off => item(Level::Ok, "Safe Internet is off", None),
+        Profile::Unknown => item(Level::Info, "Could not read the Safe Internet profile", Some("safe_internet_unknown")),
+    }
+}
+
+fn udp_item(udp: Udp, safe_internet: bool) -> Item {
+    let cut = if safe_internet { "udp_cut_safe" } else { "udp_cut" };
+    match udp {
+        Udp::Healthy => item(Level::Ok, "UDP stayed up for 20 seconds", Some("udp_ok")),
+        Udp::Blocked => item(Level::Fail, "UDP gets no answer at all", Some(cut)),
+        Udp::Dies(seconds) => item(Level::Fail, format!("UDP stopped after about {seconds} seconds"), Some(cut)),
+        Udp::Lossy(percent) => item(Level::Warn, format!("UDP loses {percent}% of its packets"), Some("udp_lossy")),
+        Udp::Unclear => item(Level::Info, "The UDP test gave no clear result", None),
+    }
+}
+
+async fn games_section(ctx: &Context) -> Section {
+    let (profile, udp) = tokio::join!(
+        async {
+            if ctx.turkey {
+                Some(safenet::profile().await)
+            } else {
+                None
+            }
+        },
+        safenet::udp()
+    );
+    let mut items: Vec<Item> = profile.iter().map(|p| profile_item(*p, ctx.connected)).collect();
+    items.push(udp_item(udp, profile.is_some_and(Profile::on)));
+    Section { id: "games", items }
 }
 
 async fn sites_section(ctx: &Context) -> Section {
@@ -786,6 +861,15 @@ pub fn hint_text(code: &str) -> &'static str {
         "tls_inspection" => "Secure connections are decrypted and read, either by this network (often a school or workplace firewall) or by an antivirus on this computer. Splitting packets hides nothing from it, so FreeDPI cannot work while this is on.",
         "ip_block" => "Every address of this site is unreachable: it is blocked by IP address. FreeDPI cannot bypass IP blocking; only a VPN or proxy server abroad can.",
         "ip_block_cdn" => "This site's addresses are blocked by IP. On macOS and Linux FreeDPI tries other Cloudflare addresses, which helps when only some of them are blocked.",
+        "safe_internet_on" => "Your provider filters this connection. Online games may disconnect or lose packets. FreeDPI cannot undo this; ask your provider to turn Safe Internet off, it is free.",
+        "safe_internet_games" => "Your provider blocks games on this connection. FreeDPI cannot undo this; ask your provider to turn Safe Internet off, it is free.",
+        "safe_internet_child" => "Only sites on an approved list open on this connection. FreeDPI cannot undo this; ask your provider to turn Safe Internet off, it is free.",
+        "safe_internet_retry" => "Disconnect FreeDPI and run diagnostics again for a reliable answer.",
+        "safe_internet_unknown" => "The official test did not answer clearly. You can check it yourself at guvenlinet.org.tr/test.",
+        "udp_ok" => "General UDP works. A single game or server can still be blocked; this test cannot see that.",
+        "udp_cut" => "Online games and voice chat need UDP, and it is being cut on this network. Check your modem and firewall, or ask your provider or network administrator.",
+        "udp_cut_safe" => "Online games and voice chat need UDP, and it is being cut. Safe Internet is on, so ask your provider to turn it off and test again.",
+        "udp_lossy" => "Packets are getting lost. Try a cable instead of Wi-Fi first, then ask your provider.",
         "browser_doh" => "This browser skips FreeDPI's DNS. If sites show certificate errors, turn off Secure DNS in its settings.",
         _ => "",
     }
@@ -818,14 +902,15 @@ fn render(sections: &[Section]) -> String {
 pub async fn run(ctx: Context) -> Report {
     let names = hosts(&ctx.urls);
     let mut network = network_section(&ctx);
-    let (inspection, dns, sites, engine) = tokio::join!(
+    let (inspection, dns, sites, engine, games) = tokio::join!(
         inspection_section(&ctx),
         dns_section(&names, &ctx.custom_doh, &ctx.windows_dns),
         sites_section(&ctx),
-        engine_section(&ctx)
+        engine_section(&ctx),
+        games_section(&ctx)
     );
     network.items.extend(inspection);
-    let sections = vec![network, dns, sites, engine, history_section(&ctx)];
+    let sections = vec![network, dns, sites, games, engine, history_section(&ctx)];
     let text = render(&sections);
     Report { sections, text }
 }
@@ -911,12 +996,29 @@ visit_scheme=https
     }
 
     #[test]
+    fn address_blocks_win_over_the_symptom() {
+        assert_eq!(failure_hint(Some("site_timeout"), Some("ip_block")), Some("ip_block"));
+        assert_eq!(failure_hint(Some("site_reset"), Some("site_timeout")), Some("site_reset"));
+        assert_eq!(failure_hint(None, Some("site_dns")), Some("site_dns"));
+    }
+
+    #[test]
+    fn ignores_a_vpn_adapter_that_is_not_connected() {
+        let idle = "Unknown adapter OpenVPN TAP:\n\n   Media State . . : Media disconnected\n\nEthernet adapter Ethernet:\n\n   IPv4 Address. . : 192.168.1.2\n";
+        let active = "Unknown adapter OpenVPN TAP:\n\n   IPv4 Address. . : 10.8.0.2\n";
+        assert_eq!(active_vpn(idle), None);
+        assert_eq!(active_vpn(active).as_deref(), Some("openvpn"));
+    }
+
+    #[test]
     fn every_hint_has_text() {
         for code in [
             "no_internet", "ipv6_on", "vpn", "proxy_other", "not_connected", "dns_failed", "dns_bogon",
             "dns_mismatch", "dns_redirect_fail", "doh_all_failed", "site_reset", "site_timeout", "site_cert", "site_refused",
             "site_closed", "site_dns", "site_error", "site_other", "dpi_confirmed", "both_fail", "engine_down",
             "windivert_missing", "kaspersky", "other_dpi", "sysproxy_missing", "sysproxy_manual", "browser_doh", "ip_block", "ip_block_cdn", "tls_inspection", "captive_portal", "clock_wrong", "run_connected",
+            "safe_internet_on", "safe_internet_games", "safe_internet_child", "safe_internet_retry", "safe_internet_unknown",
+            "udp_ok", "udp_cut", "udp_cut_safe", "udp_lossy",
         ] {
             assert!(!hint_text(code).is_empty(), "{code}");
         }
