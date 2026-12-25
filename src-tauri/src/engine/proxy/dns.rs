@@ -12,11 +12,16 @@ const ENDPOINTS: &[&str] = &[
     "https://94.140.14.140/dns-query",
 ];
 const TTL: Duration = Duration::from_secs(300);
+const FALLBACK_TTL: Duration = Duration::from_secs(30);
+const QUERY_TIMEOUT: Duration = Duration::from_secs(2);
+const LOOKUP_LIMIT: Duration = Duration::from_millis(2500);
+const STAGGER: Duration = Duration::from_millis(300);
+const DOWN_FOR: Duration = Duration::from_secs(60);
+const LOCAL_SUFFIXES: &[&str] = &[".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain", ".intranet", ".corp"];
 const TYPE_A: u16 = 1;
 const TYPE_AAAA: u16 = 28;
 const CLASS_IN: u16 = 1;
 
-static DOH_FAILED: AtomicBool = AtomicBool::new(false);
 static WARNED: AtomicBool = AtomicBool::new(false);
 
 pub struct Resolver {
@@ -24,13 +29,21 @@ pub struct Resolver {
     cache: Mutex<HashMap<String, (Vec<IpAddr>, Instant)>>,
     custom: Mutex<Option<String>>,
     preferred: AtomicUsize,
+    down: Mutex<Option<Instant>>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Answer {
+    Found(Vec<IpAddr>),
+    Nothing,
+    Unreachable,
 }
 
 impl Resolver {
     pub fn new() -> Self {
         let client = reqwest::Client::builder()
             .no_proxy()
-            .timeout(Duration::from_secs(5))
+            .timeout(QUERY_TIMEOUT)
             .build()
             .unwrap_or_default();
         Self {
@@ -38,6 +51,7 @@ impl Resolver {
             cache: Mutex::new(HashMap::new()),
             custom: Mutex::new(None),
             preferred: AtomicUsize::new(0),
+            down: Mutex::new(None),
         }
     }
 
@@ -46,6 +60,9 @@ impl Resolver {
         if let Ok(mut slot) = self.custom.lock() {
             if *slot != next {
                 *slot = next;
+                if let Ok(mut down) = self.down.lock() {
+                    *down = None;
+                }
                 if let Ok(mut cache) = self.cache.lock() {
                     cache.clear();
                 }
@@ -53,8 +70,19 @@ impl Resolver {
         }
     }
 
-    pub fn all_doh_failed() -> bool {
-        DOH_FAILED.load(Ordering::Relaxed)
+    fn is_down(&self) -> bool {
+        self.down.lock().is_ok_and(|down| down.is_some_and(|at| at.elapsed() < DOWN_FOR))
+    }
+
+    fn mark(&self, reachable: bool) {
+        if let Ok(mut down) = self.down.lock() {
+            *down = (!reachable).then(Instant::now);
+        }
+        if reachable {
+            WARNED.store(false, Ordering::Relaxed);
+        } else if !WARNED.swap(true, Ordering::Relaxed) {
+            crate::log::warn("all secure DNS endpoints failed, falling back to system DNS");
+        }
     }
 
     pub async fn lookup_secure(&self, host: &str) -> Option<Vec<IpAddr>> {
@@ -67,35 +95,69 @@ impl Resolver {
 
         let custom = self.custom.lock().ok().and_then(|g| g.clone());
         if let Some(endpoint) = custom {
-            if let Some(ips) = self.query_both(&endpoint, &query_a, &query_aaaa).await {
-                DOH_FAILED.store(false, Ordering::Relaxed);
-                WARNED.store(false, Ordering::Relaxed);
+            if let Answer::Found(ips) = self.query_both(&endpoint, &query_a, &query_aaaa).await {
+                self.mark(true);
                 return Some(ips);
             }
         }
-
-        let start = self.preferred.load(Ordering::Relaxed) % ENDPOINTS.len();
-        for offset in 0..ENDPOINTS.len() {
-            let idx = (start + offset) % ENDPOINTS.len();
-            if let Some(ips) = self.query_both(ENDPOINTS[idx], &query_a, &query_aaaa).await {
-                self.preferred.store(idx, Ordering::Relaxed);
-                DOH_FAILED.store(false, Ordering::Relaxed);
-                WARNED.store(false, Ordering::Relaxed);
-                return Some(ips);
+        match tokio::time::timeout(LOOKUP_LIMIT, self.race(&query_a, &query_aaaa)).await {
+            Ok(Answer::Found(ips)) => {
+                self.mark(true);
+                Some(ips)
+            }
+            Ok(Answer::Nothing) => {
+                self.mark(true);
+                None
+            }
+            Ok(Answer::Unreachable) | Err(_) => {
+                self.mark(false);
+                None
             }
         }
-        DOH_FAILED.store(true, Ordering::Relaxed);
-        if !WARNED.swap(true, Ordering::Relaxed) {
-            crate::log::warn("all secure DNS endpoints failed, falling back to system DNS");
-        }
-        None
     }
 
-    async fn query_both(&self, endpoint: &str, query_a: &[u8], query_aaaa: &[u8]) -> Option<Vec<IpAddr>> {
-        if let Some(ips) = self.query(endpoint, query_a).await {
-            return Some(ips);
+    async fn race(&self, query_a: &[u8], query_aaaa: &[u8]) -> Answer {
+        let start = self.preferred.load(Ordering::Relaxed);
+        let ask = |offset: usize| async move {
+            tokio::time::sleep(STAGGER * offset as u32).await;
+            let index = (start + offset) % ENDPOINTS.len();
+            (index, self.query_both(ENDPOINTS[index], query_a, query_aaaa).await)
+        };
+        let (first, second, third, fourth) = (ask(0), ask(1), ask(2), ask(3));
+        tokio::pin!(first, second, third, fourth);
+        let mut done = [false; ENDPOINTS.len()];
+        while done.contains(&false) {
+            let (slot, (index, answer)) = tokio::select! {
+                result = &mut first, if !done[0] => (0, result),
+                result = &mut second, if !done[1] => (1, result),
+                result = &mut third, if !done[2] => (2, result),
+                result = &mut fourth, if !done[3] => (3, result),
+            };
+            done[slot] = true;
+            if answer != Answer::Unreachable {
+                self.preferred.store(index, Ordering::Relaxed);
+                return answer;
+            }
         }
-        self.query(endpoint, query_aaaa).await
+        Answer::Unreachable
+    }
+
+    async fn query_both(&self, endpoint: &str, query_a: &[u8], query_aaaa: &[u8]) -> Answer {
+        match self.query(endpoint, query_a).await {
+            Answer::Nothing => self.query(endpoint, query_aaaa).await,
+            answer => answer,
+        }
+    }
+
+    pub fn remember(&self, host: &str, ips: Vec<IpAddr>) {
+        self.store(&host.to_ascii_lowercase(), &ips, TTL);
+    }
+
+    fn store(&self, host: &str, ips: &[IpAddr], ttl: Duration) {
+        if let Ok(mut cache) = self.cache.lock() {
+            cache.retain(|_, (_, until)| *until > Instant::now());
+            cache.insert(host.to_string(), (ips.to_vec(), Instant::now() + ttl));
+        }
     }
 
     pub async fn lookup(&self, host: &str) -> io::Result<Vec<IpAddr>> {
@@ -106,45 +168,64 @@ impl Resolver {
         if let Some(ips) = self.cached(&host) {
             return Ok(ips);
         }
-        if let Some(ips) = self.lookup_secure(&host).await {
-            if let Ok(mut cache) = self.cache.lock() {
-                cache.insert(host.clone(), (ips.clone(), Instant::now()));
+        let local = is_local(&host);
+        if !local && !self.is_down() {
+            if let Some(ips) = self.lookup_secure(&host).await {
+                self.store(&host, &ips, TTL);
+                return Ok(ips);
             }
-            return Ok(ips);
         }
         let ips: Vec<IpAddr> = tokio::net::lookup_host((host.as_str(), 0)).await?.map(|a| a.ip()).collect();
         if ips.is_empty() {
-            Err(io::ErrorKind::NotFound.into())
-        } else {
-            Ok(ips)
+            return Err(io::ErrorKind::NotFound.into());
         }
+        self.store(&host, &ips, FALLBACK_TTL);
+        Ok(ips)
     }
 
     fn cached(&self, host: &str) -> Option<Vec<IpAddr>> {
         let cache = self.cache.lock().ok()?;
         cache
             .get(host)
-            .filter(|(_, at)| at.elapsed() < TTL)
+            .filter(|(_, until)| *until > Instant::now())
             .map(|(ips, _)| ips.clone())
     }
 
-    async fn query(&self, endpoint: &str, packet: &[u8]) -> Option<Vec<IpAddr>> {
-        let response = self
+    async fn query(&self, endpoint: &str, packet: &[u8]) -> Answer {
+        let request = self
             .client
             .post(endpoint)
             .header("content-type", "application/dns-message")
             .header("accept", "application/dns-message")
-            .body(packet.to_vec())
-            .send()
-            .await
-            .ok()?;
+            .body(packet.to_vec());
+        let Ok(response) = request.send().await else {
+            return Answer::Unreachable;
+        };
         if !response.status().is_success() {
-            return None;
+            return Answer::Unreachable;
         }
-        let bytes = response.bytes().await.ok()?;
-        let ips = parse_records(&bytes);
-        (!ips.is_empty()).then_some(ips)
+        match response.bytes().await {
+            Ok(bytes) => read_answer(&bytes),
+            Err(_) => Answer::Unreachable,
+        }
     }
+}
+
+fn read_answer(data: &[u8]) -> Answer {
+    if data.len() < 12 || data[2] & 0x80 == 0 || !matches!(data[3] & 0x0f, 0 | 3) {
+        return Answer::Unreachable;
+    }
+    let ips = parse_records(data);
+    if ips.is_empty() {
+        Answer::Nothing
+    } else {
+        Answer::Found(ips)
+    }
+}
+
+fn is_local(host: &str) -> bool {
+    let host = host.trim_end_matches('.');
+    !host.contains('.') || LOCAL_SUFFIXES.iter().any(|suffix| host.ends_with(suffix))
 }
 
 fn encode_query_for(host: &str, qtype: u16) -> Option<Vec<u8>> {
@@ -252,6 +333,32 @@ fn is_hostname(host: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_local_names_off_public_dns() {
+        for name in ["nas", "router.lan", "printer.local", "nas.home.arpa", "localhost"] {
+            assert!(is_local(name), "{name}");
+        }
+        assert!(!is_local("discord.com"));
+        assert!(!is_local("wlan.com"));
+    }
+
+    #[test]
+    fn tells_no_records_from_no_answer() {
+        assert_eq!(read_answer(&[0, 0, 0x81, 0x83, 0, 0, 0, 0, 0, 0, 0, 0]), Answer::Nothing);
+        assert_eq!(read_answer(&[0, 0, 0x81, 0x82, 0, 0, 0, 0, 0, 0, 0, 0]), Answer::Unreachable);
+        assert_eq!(read_answer(b"<html>"), Answer::Unreachable);
+    }
+
+    #[tokio::test]
+    async fn remembers_that_secure_dns_is_down() {
+        let resolver = Resolver::new();
+        assert!(!resolver.is_down());
+        resolver.mark(false);
+        assert!(resolver.is_down());
+        resolver.mark(true);
+        assert!(!resolver.is_down());
+    }
 
     #[test]
     fn hostname_check_blocks_injection() {
