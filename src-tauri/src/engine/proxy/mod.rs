@@ -4,11 +4,13 @@ mod dns;
 pub(crate) mod tls;
 
 use std::io;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::tcp::{ReadHalf, WriteHalf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Semaphore;
 use tokio::task::JoinHandle;
@@ -23,7 +25,10 @@ const HELLO_LIMIT: usize = 64 * 1024;
 const MAX_CONNECTIONS: usize = 512;
 const IO_TIMEOUT: Duration = Duration::from_secs(10);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(7);
-const IDLE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+const IDLE_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+const FIRST_BYTE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+const SPARE_DELAY: Duration = Duration::from_secs(2);
+const BIND_TRIES: usize = 5;
 
 pub struct Server {
     port: u16,
@@ -32,10 +37,7 @@ pub struct Server {
 
 impl Server {
     pub async fn start(method: Method, resolver: Arc<Resolver>, only: Option<Arc<Vec<String>>>, excluded: Arc<Vec<String>>) -> io::Result<Self> {
-        let listener = match TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], PREFERRED_PORT))).await {
-            Ok(listener) => listener,
-            Err(_) => TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0))).await?,
-        };
+        let listener = listen().await?;
         let port = listener.local_addr()?.port();
         let method = Arc::new(method);
         let limit = Arc::new(Semaphore::new(MAX_CONNECTIONS));
@@ -67,6 +69,23 @@ impl Server {
     pub fn port(&self) -> u16 {
         self.port
     }
+
+    pub async fn stop(mut self) {
+        self.task.abort();
+        let _ = (&mut self.task).await;
+    }
+}
+
+async fn listen() -> io::Result<TcpListener> {
+    for attempt in 0..BIND_TRIES {
+        if attempt > 0 {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        if let Ok(listener) = TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], PREFERRED_PORT))).await {
+            return Ok(listener);
+        }
+    }
+    TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0))).await
 }
 
 impl Drop for Server {
@@ -113,7 +132,7 @@ async fn serve(mut client: TcpStream, method: &Method, resolver: &Resolver, rule
                 }
             };
             client.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n").await?;
-            let hello = read_client_hello(&mut client, body).await?;
+            let hello = read_first(&mut client, &upstream, body).await?;
             let bypass = rules.bypass(&host);
             if bypass && !hello.is_empty() {
                 method.send(&mut upstream, &hello).await?;
@@ -192,7 +211,7 @@ async fn socks(mut client: TcpStream, method: &Method, resolver: &Resolver, rule
         }
     };
     client.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
-    let first = read_client_hello(&mut client, Vec::new()).await?;
+    let first = read_first(&mut client, &upstream, Vec::new()).await?;
     if rules.bypass(&host) && !first.is_empty() {
         method.send(&mut upstream, &first).await?;
     } else {
@@ -202,42 +221,44 @@ async fn socks(mut client: TcpStream, method: &Method, resolver: &Resolver, rule
 }
 
 async fn relay(client: &mut TcpStream, upstream: &mut TcpStream, idle: Duration) -> io::Result<()> {
-    let mut c2u = [0u8; 16 * 1024];
-    let mut u2c = [0u8; 16 * 1024];
-    let mut client_done = false;
-    let mut upstream_done = false;
-    while !(client_done && upstream_done) {
-        let step = timeout(idle, async {
-            tokio::select! {
-                res = client.read(&mut c2u), if !client_done => Ok::<_, io::Error>((true, res?)),
-                res = upstream.read(&mut u2c), if !upstream_done => Ok((false, res?)),
-            }
-        })
-        .await;
-        match step {
-            Err(_) => return Ok(()),
-            Ok(Err(e)) => return Err(e),
-            Ok(Ok((true, 0))) => {
-                client_done = true;
-                let _ = upstream.shutdown().await;
-            }
-            Ok(Ok((false, 0))) => {
-                upstream_done = true;
-                let _ = client.shutdown().await;
-            }
-            Ok(Ok((true, n))) => {
-                timeout(idle, upstream.write_all(&c2u[..n]))
-                    .await
-                    .map_err(|_| io::Error::from(io::ErrorKind::TimedOut))??;
-            }
-            Ok(Ok((false, n))) => {
-                timeout(idle, client.write_all(&u2c[..n]))
-                    .await
-                    .map_err(|_| io::Error::from(io::ErrorKind::TimedOut))??;
+    let started = Instant::now();
+    let last = AtomicU64::new(0);
+    let (client_read, client_write) = client.split();
+    let (upstream_read, upstream_write) = upstream.split();
+    let both = async {
+        tokio::try_join!(
+            pump(client_read, upstream_write, started, &last),
+            pump(upstream_read, client_write, started, &last)
+        )
+        .map(|_| ())
+    };
+    let quiet = async {
+        loop {
+            let silent = started.elapsed().saturating_sub(Duration::from_millis(last.load(Ordering::Relaxed)));
+            match idle.checked_sub(silent).filter(|left| !left.is_zero()) {
+                Some(left) => tokio::time::sleep(left).await,
+                None => break,
             }
         }
+    };
+    tokio::select! {
+        result = both => result,
+        _ = quiet => Ok(()),
     }
-    Ok(())
+}
+
+async fn pump(mut from: ReadHalf<'_>, mut to: WriteHalf<'_>, started: Instant, last: &AtomicU64) -> io::Result<()> {
+    let mut buffer = [0u8; 16 * 1024];
+    loop {
+        let n = from.read(&mut buffer).await?;
+        last.store(started.elapsed().as_millis() as u64, Ordering::Relaxed);
+        if n == 0 {
+            let _ = to.shutdown().await;
+            return Ok(());
+        }
+        to.write_all(&buffer[..n]).await?;
+        last.store(started.elapsed().as_millis() as u64, Ordering::Relaxed);
+    }
 }
 
 async fn read_head(stream: &mut TcpStream) -> io::Result<(Vec<u8>, Vec<u8>)> {
@@ -257,6 +278,18 @@ async fn read_head(stream: &mut TcpStream) -> io::Result<(Vec<u8>, Vec<u8>)> {
             return Err(io::ErrorKind::InvalidData.into());
         }
     }
+}
+
+async fn read_first(client: &mut TcpStream, upstream: &TcpStream, body: Vec<u8>) -> io::Result<Vec<u8>> {
+    if body.is_empty() {
+        tokio::select! {
+            ready = timeout(FIRST_BYTE_TIMEOUT, client.readable()) => {
+                ready.map_err(|_| io::Error::from(io::ErrorKind::TimedOut))??;
+            }
+            _ = upstream.readable() => return Ok(body),
+        }
+    }
+    read_client_hello(client, body).await
 }
 
 async fn read_client_hello(stream: &mut TcpStream, mut buf: Vec<u8>) -> io::Result<Vec<u8>> {
@@ -330,13 +363,28 @@ fn split_host_port(value: &str, default: u16) -> Option<(String, u16)> {
 
 async fn connect(resolver: &Resolver, host: &str, port: u16) -> io::Result<TcpStream> {
     let ips = resolver.lookup(host).await?;
-    let error = match race(&ips, port).await {
-        Ok(stream) => return Ok(stream),
-        Err(error) => error,
-    };
     if ips.is_empty() || !ips.iter().all(cdn::cloudflare) {
-        return Err(error);
+        return race(&ips, port).await;
     }
+    let direct = race(&ips, port);
+    let spare = async {
+        tokio::time::sleep(SPARE_DELAY).await;
+        spare_connect(resolver, host, port, &ips).await
+    };
+    tokio::pin!(direct, spare);
+    tokio::select! {
+        result = &mut direct => match result {
+            Ok(stream) => Ok(stream),
+            Err(error) => spare.await.map_err(|_| error),
+        },
+        result = &mut spare => match result {
+            Ok(stream) => Ok(stream),
+            Err(_) => direct.await,
+        },
+    }
+}
+
+async fn spare_connect(resolver: &Resolver, host: &str, port: u16, ips: &[IpAddr]) -> io::Result<TcpStream> {
     let mut spare = Vec::new();
     for name in cdn::CLOUDFLARE_HOSTS {
         if let Ok(found) = resolver.lookup(name).await {
@@ -345,13 +393,14 @@ async fn connect(resolver: &Resolver, host: &str, port: u16) -> io::Result<TcpSt
     }
     spare.sort();
     spare.dedup();
-    match race(&spare, port).await {
-        Ok(stream) => {
-            crate::log::write(format!("{host}: its addresses were unreachable, connected through another Cloudflare address"));
-            Ok(stream)
-        }
-        Err(_) => Err(error),
+    let stream = race(&spare, port).await?;
+    if let Ok(peer) = stream.peer_addr() {
+        let mut known = vec![peer.ip()];
+        known.extend_from_slice(ips);
+        resolver.remember(host, known);
     }
+    crate::log::write(format!("{host}: its addresses were unreachable, connected through another Cloudflare address"));
+    Ok(stream)
 }
 
 async fn race(ips: &[std::net::IpAddr], port: u16) -> io::Result<TcpStream> {
@@ -382,6 +431,35 @@ async fn race(ips: &[std::net::IpAddr], port: u16) -> io::Result<TcpStream> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    async fn pair() -> (TcpStream, TcpStream) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (near, far) = tokio::join!(TcpStream::connect(listener.local_addr().unwrap()), listener.accept());
+        (near.unwrap(), far.unwrap().0)
+    }
+
+    #[tokio::test]
+    async fn does_not_wait_when_the_server_speaks_first() {
+        let (_app, mut client) = pair().await;
+        let (upstream, mut server) = pair().await;
+        server.write_all(b"SSH-2.0-test").await.unwrap();
+        let first = timeout(Duration::from_secs(2), read_first(&mut client, &upstream, Vec::new())).await.unwrap().unwrap();
+        assert!(first.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_stuck_upload_does_not_stop_the_download() {
+        let (mut app, mut client) = pair().await;
+        let (mut upstream, mut server) = pair().await;
+        let task = tokio::spawn(async move { relay(&mut client, &mut upstream, Duration::from_secs(30)).await });
+        let block = vec![0u8; 1024 * 1024];
+        while timeout(Duration::from_millis(300), app.write(&block)).await.is_ok() {}
+        server.write_all(b"still here").await.unwrap();
+        let mut answer = [0u8; 10];
+        timeout(Duration::from_secs(3), app.read_exact(&mut answer)).await.unwrap().unwrap();
+        assert_eq!(&answer, b"still here");
+        task.abort();
+    }
 
     #[test]
     fn parses_connect() {
@@ -570,7 +648,7 @@ mod tests {
         let mut working = Vec::new();
         for profile in crate::catalog::proxy_profiles(crate::catalog::Region::Auto) {
             let server = Server::start(Method::parse(profile).unwrap(), resolver.clone(), None, Arc::default()).await.unwrap();
-            let ok = crate::probe::reachable(&urls, Some(server.port())).await;
+            let ok = crate::probe::after_start(&urls, Some(server.port())).await.iter().all(|r| *r);
             eprintln!("{profile:<28} {}", if ok { "ok" } else { "blocked" });
             if ok {
                 working.push(profile);
